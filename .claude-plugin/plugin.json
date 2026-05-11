@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "name": "fling",
+  "description": "Deploy artifacts from Claude Code to Cloudflare Workers in one command.",
+  "author": { "name": "ThePharmer" },
+  "homepage": "https://github.com/thepharmer/fling",
+  "repository": "https://github.com/thepharmer/fling",
+  "license": "MIT",
+  "skills": ["./skills/"]
+}
