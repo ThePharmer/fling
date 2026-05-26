@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fling vs Wrangler: Feature Coverage Report</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232733;
+    --border: #2e3345;
+    --text: #e1e4ed;
+    --text-dim: #8b90a0;
+    --accent: #f97316;
+    --accent-dim: #c2410c;
+    --green: #22c55e;
+    --green-bg: rgba(34,197,94,0.12);
+    --yellow: #eab308;
+    --yellow-bg: rgba(234,179,8,0.12);
+    --blue: #3b82f6;
+    --blue-bg: rgba(59,130,246,0.12);
+    --red: #ef4444;
+    --red-bg: rgba(239,68,68,0.08);
+    --purple: #a855f7;
+    --purple-bg: rgba(168,85,247,0.12);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+    background: linear-gradient(135deg, var(--accent), #fb923c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle { color: var(--text-dim); margin-bottom: 2rem; font-size: 0.9rem; }
+
+  /* Summary Cards */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+  .card-label { font-size: 0.8rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  .card-value { font-size: 2rem; font-weight: 700; margin: 0.25rem 0; }
+  .card-detail { font-size: 0.85rem; color: var(--text-dim); }
+  .card-value.accent { color: var(--accent); }
+  .card-value.green { color: var(--green); }
+  .card-value.yellow { color: var(--yellow); }
+  .card-value.blue { color: var(--blue); }
+
+  /* Progress bar */
+  .progress-bar {
+    width: 100%;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    margin-top: 0.75rem;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+  .progress-fill.green { background: var(--green); }
+  .progress-fill.yellow { background: var(--yellow); }
+  .progress-fill.accent { background: var(--accent); }
+
+  /* Bottom line callout */
+  .callout {
+    background: var(--surface);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 1rem 1.25rem;
+    margin-bottom: 2.5rem;
+    font-size: 0.95rem;
+    color: var(--text-dim);
+  }
+  .callout strong { color: var(--text); }
+
+  /* Sections */
+  .section {
+    margin-bottom: 2rem;
+  }
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 1rem 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  .section-header:hover { background: var(--surface2); }
+  .section-header h2 { font-size: 1.1rem; font-weight: 600; }
+  .section-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .section-badge .count {
+    background: var(--surface2);
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.75rem;
+  }
+  .chevron {
+    width: 20px;
+    height: 20px;
+    transition: transform 0.2s;
+    color: var(--text-dim);
+  }
+  .section.open .chevron { transform: rotate(180deg); }
+  .section-body {
+    display: none;
+    padding: 0.5rem 0;
+  }
+  .section.open .section-body { display: block; }
+  .section.open .section-header {
+    border-radius: 10px 10px 0 0;
+    border-bottom-color: transparent;
+  }
+
+  /* Subsection */
+  .subsection {
+    margin: 0.5rem 0;
+  }
+  .subsection-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    padding: 0.6rem 1.25rem;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .section-body table:last-child {
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+  }
+  th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--surface2);
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 0.55rem 1rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  td:first-child { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.82rem; }
+  td.notes { color: var(--text-dim); font-size: 0.82rem; max-width: 400px; }
+
+  /* Status badges */
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .badge-impl { background: var(--green-bg); color: var(--green); }
+  .badge-partial { background: var(--yellow-bg); color: var(--yellow); }
+  .badge-detected { background: var(--blue-bg); color: var(--blue); }
+  .badge-not { background: var(--red-bg); color: var(--red); opacity: 0.7; }
+  .badge-design { background: var(--purple-bg); color: var(--purple); }
+
+  /* Priorities */
+  .tier { margin-bottom: 1.5rem; }
+  .tier-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .tier-label {
+    padding: 0.2rem 0.7rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .tier-1 .tier-label { background: var(--green-bg); color: var(--green); }
+  .tier-2 .tier-label { background: var(--yellow-bg); color: var(--yellow); }
+  .tier-3 .tier-label { background: var(--blue-bg); color: var(--blue); }
+  .tier-4 .tier-label { background: var(--purple-bg); color: var(--purple); }
+  .tier-title { font-weight: 600; font-size: 0.95rem; }
+  .priority-list { list-style: none; }
+  .priority-list li {
+    padding: 0.6rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.4rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    font-size: 0.88rem;
+  }
+  .priority-num {
+    min-width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.75rem;
+    background: var(--surface2);
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+  .priority-text strong { color: var(--text); }
+  .priority-text { color: var(--text-dim); }
+
+  /* Gaps table */
+  .gap-row td:first-child {
+    color: var(--red);
+    font-weight: 600;
+  }
+
+  /* Cross-cutting gaps callout */
+  .gaps-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .gaps-section h2 {
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+    color: var(--red);
+  }
+
+  /* Appendix */
+  .appendix-table td:nth-child(3) { color: var(--green); }
+  .appendix-table td:nth-child(4) { color: var(--red); font-size: 0.8rem; }
+
+  /* Tool reference mini table */
+  .tool-ref {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+  .tool-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+  }
+  .tool-card h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+  }
+  .tool-card .wraps {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    margin-bottom: 0.6rem;
+  }
+  .tool-card .flags {
+    font-size: 0.8rem;
+    margin-bottom: 0.25rem;
+  }
+  .flags .label { color: var(--text-dim); }
+  .flags .supported { color: var(--green); font-family: monospace; font-size: 0.78rem; }
+  .flags .missing { color: var(--red); opacity: 0.7; font-family: monospace; font-size: 0.78rem; }
+
+  /* Footer */
+  footer {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<h1>Fling vs Wrangler</h1>
+<p class="subtitle">Feature coverage report &middot; Generated 2026-05-26 &middot; Sources: <a href="https://developers.cloudflare.com/workers/wrangler/commands/" style="color:var(--accent)">Cloudflare Docs</a></p>
+
+<!-- Summary Cards -->
+<div class="summary-grid">
+  <div class="card">
+    <div class="card-label">CLI Commands</div>
+    <div class="card-value accent">6 / 223</div>
+    <div class="card-detail">6 partially wrapped, 217 not implemented</div>
+    <div class="progress-bar"><div class="progress-fill accent" style="width:2.7%"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Config Keys</div>
+    <div class="card-value yellow">10 / 39</div>
+    <div class="card-detail">7 implemented, 3 detected only</div>
+    <div class="progress-bar"><div class="progress-fill yellow" style="width:25%"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Binding Types</div>
+    <div class="card-value blue">7 / 28</div>
+    <div class="card-detail">2 implemented, 5 detected only</div>
+    <div class="progress-bar"><div class="progress-fill green" style="width:25%"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Advanced Features</div>
+    <div class="card-value green">8 / 27</div>
+    <div class="card-detail">5 implemented, 3 partial</div>
+    <div class="progress-bar"><div class="progress-fill green" style="width:30%"></div></div>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>Bottom line:</strong> Fling covers the critical deploy-test-rollback loop for simple Workers well. The skill layer adds real value through binding detection, framework awareness, and billing warnings. The biggest gaps are <strong>no --env support</strong> (no environments), <strong>no --config</strong> (no monorepos), and <strong>zero resource management</strong> (can't create KV, D1, R2 via CLI).
+</div>
+
+<!-- ===== CLI COMMANDS ===== -->
+<div class="section open" id="cli">
+  <div class="section-header" onclick="toggleSection('cli')">
+    <h2>CLI Commands</h2>
+    <div class="section-badge">
+      <span class="badge badge-partial">6 partial</span>
+      <span class="badge badge-not">217 missing</span>
+      <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
+  </div>
+  <div class="section-body">
+
+    <div class="subsection-title">Workers Core (24 commands)</div>
+    <table>
+      <thead><tr><th>Command</th><th>Status</th><th class="notes">Notes</th></tr></thead>
+      <tbody>
+        <tr><td>wrangler init</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Skill does its own scaffolding</td></tr>
+        <tr><td>wrangler dev</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">--port, --remote only. Missing: --local, --ip, --inspector-port, --test-scheduled, --log-level, --persist-to, --live-reload, --config, --env</td></tr>
+        <tr><td>wrangler deploy</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">--name, --x-autoconfig only. Missing: --config, --env, --dry-run, --minify, --no-bundle, --outdir, --keep-vars, --assets, --routes, --domain, --secrets-file, --tag, --message</td></tr>
+        <tr><td>wrangler delete</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">--yes only. Custom dry-run via deployments list. Missing: --env, --config, native --dry-run</td></tr>
+        <tr><td>wrangler tail</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">--format json, --status, --method, --search. 10s window. Missing: --ip, --header, --sampling-rate, --env, --once, --version-id</td></tr>
+        <tr><td>wrangler rollback</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">--version-id, --yes. Two-phase confirmation. Missing: --name, --message</td></tr>
+        <tr><td>wrangler versions upload</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">--tag only. Missing: --name, --env, --config, --preview-alias, --message, --secrets-file</td></tr>
+        <tr><td>wrangler versions deploy</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Traffic splitting / gradual rollouts</td></tr>
+        <tr><td>wrangler versions list/view</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>wrangler setup</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>wrangler types</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">TypeScript type generation</td></tr>
+        <tr><td>wrangler check startup</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>wrangler triggers deploy</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Skill detects cron but can't deploy triggers</td></tr>
+        <tr><td>wrangler deployments list/status</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Used internally for delete dry-run only</td></tr>
+        <tr><td>wrangler secret put/delete/list/bulk</td><td><span class="badge badge-design">By Design</span></td><td class="notes">Omitted for security -- secrets should not flow through MCP</td></tr>
+        <tr><td>wrangler versions secret *</td><td><span class="badge badge-design">By Design</span></td><td class="notes">Same security rationale</td></tr>
+      </tbody>
+    </table>
+
+    <div class="subsection-title">Resource Management (105 commands)</div>
+    <table>
+      <thead><tr><th>Category</th><th>Commands</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>KV Namespaces</td><td>namespace create/list/delete/rename, key put/get/list/delete, bulk put/get/delete</td><td><span class="badge badge-not">0 / 11</span></td></tr>
+        <tr><td>R2 Object Storage</td><td>bucket CRUD, notifications, catalog, CORS, dev-url, domains, lifecycle, locks, sippy, object ops, SQL</td><td><span class="badge badge-not">0 / 35</span></td></tr>
+        <tr><td>D1 Database</td><td>create, info, list, delete, execute, export, time-travel, migrations, insights</td><td><span class="badge badge-not">0 / 12</span></td></tr>
+        <tr><td>Queues</td><td>CRUD, pause/resume/purge, consumers, HTTP consumers, subscriptions</td><td><span class="badge badge-not">0 / 18</span></td></tr>
+        <tr><td>Pages</td><td>dev, functions build, project CRUD, deploy, deployment ops, secrets</td><td><span class="badge badge-not">0 / 14</span></td></tr>
+        <tr><td>Vectorize</td><td>index CRUD, vector ops, query, metadata indexes</td><td><span class="badge badge-not">0 / 14</span></td></tr>
+      </tbody>
+    </table>
+
+    <div class="subsection-title">Platform & Infrastructure (55 commands)</div>
+    <table>
+      <thead><tr><th>Category</th><th>Commands</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Hyperdrive</td><td>create, delete, get, list, update</td><td><span class="badge badge-not">0 / 5</span></td></tr>
+        <tr><td>Workflows</td><td>list, describe, delete, trigger, instances ops</td><td><span class="badge badge-not">0 / 11</span></td></tr>
+        <tr><td>Pipelines</td><td>setup, CRUD, streams, sinks</td><td><span class="badge badge-not">0 / 14</span></td></tr>
+        <tr><td>Containers</td><td>build, push, list, delete, SSH, images, registries</td><td><span class="badge badge-not">0 / 13</span></td></tr>
+        <tr><td>mTLS Certs</td><td>upload, list, delete, get, generate, associate</td><td><span class="badge badge-not">0 / 7</span></td></tr>
+        <tr><td>Secrets Store</td><td>store CRUD, secret CRUD</td><td><span class="badge badge-not">0 / 9</span></td></tr>
+        <tr><td>Tunnel</td><td>create, list, delete, info, run, route</td><td><span class="badge badge-not">0 / 6</span></td></tr>
+        <tr><td>VPC</td><td>create, list, delete, get, update</td><td><span class="badge badge-not">0 / 5</span></td></tr>
+        <tr><td>Dispatch NS</td><td>create, list, delete, get, rename</td><td><span class="badge badge-not">0 / 5</span></td></tr>
+        <tr><td>Browser</td><td>create, list, delete, get</td><td><span class="badge badge-not">0 / 4</span></td></tr>
+        <tr><td>Artifacts</td><td>list, get, delete, upload, info, create, purge</td><td><span class="badge badge-not">0 / 7</span></td></tr>
+      </tbody>
+    </table>
+
+    <div class="subsection-title">General / Utility (9 commands)</div>
+    <table>
+      <thead><tr><th>Command</th><th>Status</th><th class="notes">Notes</th></tr></thead>
+      <tbody>
+        <tr><td>wrangler login/logout/whoami</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Auth assumed pre-configured via API token</td></tr>
+        <tr><td>wrangler auth token</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>wrangler docs</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>wrangler telemetry *</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">N/A for MCP context</td></tr>
+        <tr><td>wrangler complete</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">N/A for MCP context</td></tr>
+      </tbody>
+    </table>
+
+  </div>
+</div>
+
+<!-- ===== CONFIGURATION ===== -->
+<div class="section" id="config">
+  <div class="section-header" onclick="toggleSection('config')">
+    <h2>Configuration Options</h2>
+    <div class="section-badge">
+      <span class="badge badge-impl">7 impl</span>
+      <span class="badge badge-detected">3 detected</span>
+      <span class="badge badge-not">29 missing</span>
+      <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
+  </div>
+  <div class="section-body">
+    <table>
+      <thead><tr><th>Config Key</th><th>Status</th><th class="notes">Notes</th></tr></thead>
+      <tbody>
+        <tr><td>name</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Scaffolded in all templates</td></tr>
+        <tr><td>compatibility_date</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Scaffolded as today's date</td></tr>
+        <tr><td>main</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Auto-detected from project structure</td></tr>
+        <tr><td>triggers.crons</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Detects scheduled() handler, prompts for expression</td></tr>
+        <tr><td>build</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Framework-specific build steps scaffolded</td></tr>
+        <tr><td>assets</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Static site, SPA, full-stack templates</td></tr>
+        <tr><td>dev.port</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Passed via --port flag</td></tr>
+        <tr><td>compatibility_flags</td><td><span class="badge badge-detected">Detected</span></td><td class="notes">Not scaffolded or passed to deploy</td></tr>
+        <tr><td>[vars]</td><td><span class="badge badge-detected">Detected</span></td><td class="notes">env.X usage detected but vars not scaffolded</td></tr>
+        <tr><td>[secrets]</td><td><span class="badge badge-detected">Detected</span></td><td class="notes">KEY/SECRET/TOKEN patterns flagged to user</td></tr>
+        <tr><td>route / routes</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">No custom domain or route support</td></tr>
+        <tr><td>workers_dev</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>placement</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Smart Placement not configured</td></tr>
+        <tr><td>observability</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Logs/traces config not scaffolded</td></tr>
+        <tr><td>logpush</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>limits</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Skill warns about limits but doesn't configure</td></tr>
+        <tr><td>migrations</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Durable Objects migrations</td></tr>
+        <tr><td>no_bundle / minify</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>upload_source_maps</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>[define]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Build-time constants</td></tr>
+        <tr><td>keep_vars</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>account_id</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Auth via API token only</td></tr>
+        <tr><td>tsconfig</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>rules</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Module resolution rules</td></tr>
+        <tr><td>alias</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Module path aliases</td></tr>
+        <tr><td>dev.ip / local_protocol / upstream_protocol / host</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== BINDING TYPES ===== -->
+<div class="section" id="bindings">
+  <div class="section-header" onclick="toggleSection('bindings')">
+    <h2>Binding Types</h2>
+    <div class="section-badge">
+      <span class="badge badge-impl">2 impl</span>
+      <span class="badge badge-detected">5 detected</span>
+      <span class="badge badge-not">21 missing</span>
+      <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
+  </div>
+  <div class="section-body">
+    <table>
+      <thead><tr><th>Binding</th><th>Config Key</th><th>Status</th><th class="notes">Detection Method</th></tr></thead>
+      <tbody>
+        <tr><td>Assets</td><td>[assets]</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">dist/, build/, index.html, single .html detection + full scaffolding</td></tr>
+        <tr><td>TS Env Interface</td><td>N/A</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Parses KVNamespace, D1Database, R2Bucket, Ai type declarations</td></tr>
+        <tr><td>KV Namespaces</td><td>[[kv_namespaces]]</td><td><span class="badge badge-detected">Detected</span></td><td class="notes">HIGH: env.X.getWithMetadata() &middot; MED: get/put/list alone</td></tr>
+        <tr><td>D1 Databases</td><td>[[d1_databases]]</td><td><span class="badge badge-detected">Detected</span></td><td class="notes">HIGH: env.X.prepare() chain &middot; MED: exec alone</td></tr>
+        <tr><td>R2 Buckets</td><td>[[r2_buckets]]</td><td><span class="badge badge-detected">Detected</span></td><td class="notes">HIGH: createMultipartUpload/resume &middot; MED: get/put/head alone</td></tr>
+        <tr><td>Workers AI</td><td>[ai]</td><td><span class="badge badge-detected">Detected</span></td><td class="notes">env.X.run("@cf/...") &middot; Always requires user confirmation (billing)</td></tr>
+        <tr><td>Secrets</td><td>wrangler secret</td><td><span class="badge badge-detected">Detected</span></td><td class="notes">KEY/SECRET/TOKEN/PASSWORD/CREDENTIAL/AUTH in env names</td></tr>
+        <tr><td>Durable Objects</td><td>[[durable_objects.bindings]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">No class detection, no migration support</td></tr>
+        <tr><td>Service Bindings</td><td>[[services]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">No env.X.fetch() or RPC detection</td></tr>
+        <tr><td>Queues</td><td>[[queues.*]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Vectorize</td><td>[[vectorize]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Hyperdrive</td><td>[[hyperdrive]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Workflows</td><td>[[workflows]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Analytics Engine</td><td>[[analytics_engine_datasets]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Browser Rendering</td><td>[browser]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>mTLS Certs</td><td>[[mtls_certificates]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Email</td><td>[[send_email]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Dispatch NS</td><td>[[dispatch_namespaces]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Rate Limiting</td><td>[[unsafe.bindings]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Tail Consumers</td><td>[[tail_consumers]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Version Metadata</td><td>[version_metadata]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Secrets Store</td><td>[[secrets_store_secrets]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>AI Search</td><td>[[ai_search]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Images</td><td>[images]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Containers</td><td>[[containers]]</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== ADVANCED FEATURES ===== -->
+<div class="section" id="advanced">
+  <div class="section-header" onclick="toggleSection('advanced')">
+    <h2>Advanced Features</h2>
+    <div class="section-badge">
+      <span class="badge badge-impl">5 impl</span>
+      <span class="badge badge-partial">3 partial</span>
+      <span class="badge badge-not">19 missing</span>
+      <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
+  </div>
+  <div class="section-body">
+    <table>
+      <thead><tr><th>Feature</th><th>Status</th><th class="notes">Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Build/Framework Integration</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Next, Astro, Svelte, Nuxt, Vite, Angular, React Router, Solid, TanStack</td></tr>
+        <tr><td>SPA Handling</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">not_found_handling: "single-page-application"</td></tr>
+        <tr><td>Static Asset Serving</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Full dist/build/index.html detection</td></tr>
+        <tr><td>Secret Detection</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">Pattern matching for KEY/SECRET/TOKEN/PASSWORD/CREDENTIAL/AUTH</td></tr>
+        <tr><td>Billing Warnings</td><td><span class="badge badge-impl">Implemented</span></td><td class="notes">AI neurons, cron CPU, D1 provisioning, orphaned resources</td></tr>
+        <tr><td>Gradual Rollouts</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">versions upload works; versions deploy (traffic split) missing</td></tr>
+        <tr><td>Cron Triggers</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">Detected and scaffolded; triggers deploy not wrapped</td></tr>
+        <tr><td>Observability</td><td><span class="badge badge-partial">Partial</span></td><td class="notes">10s tail window only. No logpush, traces, or tail workers</td></tr>
+        <tr><td>Named Environments</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">No --env on any tool</td></tr>
+        <tr><td>Custom Domains</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">No route/domain config</td></tr>
+        <tr><td>Routes</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">No pattern-based routing</td></tr>
+        <tr><td>Durable Objects</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">No migrations, alarms, or detection</td></tr>
+        <tr><td>Service Bindings RPC</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">WorkerEntrypoint not detected</td></tr>
+        <tr><td>Workflows</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Durable execution</td></tr>
+        <tr><td>WebSocket Support</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Email Routing</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>TCP Sockets</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Node.js Compat</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">nodejs_compat flag not scaffolded</td></tr>
+        <tr><td>Python Workers</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>WebAssembly</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Smart Placement</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>CI/CD (--secrets-file)</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Source Maps</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Usage Models</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Pages Functions</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">Separate deployment model</td></tr>
+        <tr><td>Containers</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes"></td></tr>
+        <tr><td>Compatibility Flags (100+)</td><td><span class="badge badge-not">Not Impl</span></td><td class="notes">compatibility_date scaffolded; flags are not</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== CROSS-CUTTING GAPS ===== -->
+<div class="gaps-section">
+  <h2>Cross-Cutting Gaps</h2>
+  <table>
+    <thead><tr><th>Gap</th><th>Impact</th><th>Affected</th></tr></thead>
+    <tbody>
+      <tr class="gap-row"><td>No --env support</td><td>Cannot target staging/production environments</td><td>All 6 tools</td></tr>
+      <tr class="gap-row"><td>No --config support</td><td>Cannot use alternate config files or monorepo setups</td><td>All 6 tools</td></tr>
+      <tr class="gap-row"><td>No --dry-run on deploy</td><td>No safety preview before production deploys</td><td>deploy_worker</td></tr>
+      <tr class="gap-row"><td>No --secrets-file</td><td>Cannot bulk-load secrets during deploy</td><td>deploy, preview</td></tr>
+      <tr class="gap-row"><td>No custom domains/routes</td><td>Everything goes to *.workers.dev</td><td>deploy_worker</td></tr>
+      <tr class="gap-row"><td>10-second tail window</td><td>May miss events; no --once mode</td><td>tail_worker</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MCP TOOL REFERENCE ===== -->
+<div class="section" id="tools">
+  <div class="section-header" onclick="toggleSection('tools')">
+    <h2>MCP Tool Reference</h2>
+    <div class="section-badge">
+      <span class="badge badge-partial">6 tools</span>
+      <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="tool-ref">
+      <div class="tool-card">
+        <h3>deploy_worker</h3>
+        <div class="wraps">wrangler deploy &lt;script&gt;</div>
+        <div class="flags"><span class="label">Supported: </span><span class="supported">--name --x-autoconfig</span></div>
+        <div class="flags"><span class="label">Missing: </span><span class="missing">--config --env --dry-run --minify --no-bundle --outdir --keep-vars --assets --routes --domain --secrets-file --tag --message</span></div>
+      </div>
+      <div class="tool-card">
+        <h3>tail_worker</h3>
+        <div class="wraps">wrangler tail &lt;name&gt; --format json</div>
+        <div class="flags"><span class="label">Supported: </span><span class="supported">--status --method --search</span></div>
+        <div class="flags"><span class="label">Missing: </span><span class="missing">--ip --header --sampling-rate --env --once --version-id</span></div>
+      </div>
+      <div class="tool-card">
+        <h3>rollback_worker</h3>
+        <div class="wraps">wrangler rollback</div>
+        <div class="flags"><span class="label">Supported: </span><span class="supported">--version-id --yes</span></div>
+        <div class="flags"><span class="label">Missing: </span><span class="missing">--name --message</span></div>
+      </div>
+      <div class="tool-card">
+        <h3>delete_worker</h3>
+        <div class="wraps">wrangler delete &lt;name&gt; --yes</div>
+        <div class="flags"><span class="label">Supported: </span><span class="supported">--yes</span></div>
+        <div class="flags"><span class="label">Missing: </span><span class="missing">--env --config --dry-run</span></div>
+      </div>
+      <div class="tool-card">
+        <h3>preview_worker</h3>
+        <div class="wraps">wrangler versions upload</div>
+        <div class="flags"><span class="label">Supported: </span><span class="supported">--tag</span></div>
+        <div class="flags"><span class="label">Missing: </span><span class="missing">--name --env --config --preview-alias --message --secrets-file</span></div>
+      </div>
+      <div class="tool-card">
+        <h3>dev_worker</h3>
+        <div class="wraps">wrangler dev</div>
+        <div class="flags"><span class="label">Supported: </span><span class="supported">--port --remote</span></div>
+        <div class="flags"><span class="label">Missing: </span><span class="missing">--local --ip --inspector-port --test-scheduled --log-level --persist-to --live-reload --config --env</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PRIORITIES ===== -->
+<div class="section open" id="priorities">
+  <div class="section-header" onclick="toggleSection('priorities')">
+    <h2>Recommended Priorities</h2>
+    <div class="section-badge">
+      <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="tier tier-1">
+      <div class="tier-header">
+        <span class="tier-label">Tier 1</span>
+        <span class="tier-title">High Impact, Low-Medium Effort</span>
+      </div>
+      <ol class="priority-list">
+        <li><span class="priority-num">1</span><span class="priority-text"><strong>--env flag on all tools</strong>  -  virtually all production users have staging + production environments</span></li>
+        <li><span class="priority-num">2</span><span class="priority-text"><strong>--config flag on all tools</strong>  -  required for monorepos and non-standard project structures</span></li>
+        <li><span class="priority-num">3</span><span class="priority-text"><strong>--dry-run on deploy</strong>  -  safety net for production deploys, single flag addition</span></li>
+        <li><span class="priority-num">4</span><span class="priority-text"><strong>wrangler versions deploy</strong>  -  completes gradual rollout story (preview_worker already does upload)</span></li>
+        <li><span class="priority-num">5</span><span class="priority-text"><strong>D1 create/list/execute</strong>  -  most common binding after KV, detected but can't be provisioned</span></li>
+      </ol>
+    </div>
+    <div class="tier tier-2">
+      <div class="tier-header">
+        <span class="tier-label">Tier 2</span>
+        <span class="tier-title">High Impact, Medium Effort</span>
+      </div>
+      <ol class="priority-list">
+        <li><span class="priority-num">6</span><span class="priority-text"><strong>KV namespace create/list</strong>  -  second most common binding, completes detection story</span></li>
+        <li><span class="priority-num">7</span><span class="priority-text"><strong>R2 bucket create/list</strong>  -  same rationale as KV</span></li>
+        <li><span class="priority-num">8</span><span class="priority-text"><strong>Durable Objects detection</strong>  -  common binding with zero detection today</span></li>
+        <li><span class="priority-num">9</span><span class="priority-text"><strong>wrangler types</strong>  -  TypeScript is the dominant Workers language</span></li>
+        <li><span class="priority-num">10</span><span class="priority-text"><strong>Routes and custom domains</strong>  -  complete the deploy story with routing config</span></li>
+      </ol>
+    </div>
+    <div class="tier tier-3">
+      <div class="tier-header">
+        <span class="tier-label">Tier 3</span>
+        <span class="tier-title">Medium Impact, Higher Effort</span>
+      </div>
+      <ol class="priority-list">
+        <li><span class="priority-num">11</span><span class="priority-text"><strong>Service Bindings detection</strong>  -  multi-Worker architectures growing</span></li>
+        <li><span class="priority-num">12</span><span class="priority-text"><strong>Pages deploy</strong>  -  major Cloudflare product with own deployment model</span></li>
+        <li><span class="priority-num">13</span><span class="priority-text"><strong>Queues create/list</strong>  -  growing adoption for async processing</span></li>
+        <li><span class="priority-num">14</span><span class="priority-text"><strong>Deployments list/status</strong>  -  visibility into deployment history</span></li>
+        <li><span class="priority-num">15</span><span class="priority-text"><strong>Observability expansion</strong>  -  longer tail, --once mode, logpush</span></li>
+      </ol>
+    </div>
+    <div class="tier tier-4">
+      <div class="tier-header">
+        <span class="tier-label">Tier 4</span>
+        <span class="tier-title">Niche / Future</span>
+      </div>
+      <ol class="priority-list">
+        <li><span class="priority-num">16+</span><span class="priority-text"><strong>Vectorize, Hyperdrive, Workflows, Pipelines, Containers, Browser, mTLS, Secrets Store, VPC, Tunnel, Artifacts</strong>  -  add as user demand materializes</span></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Generated by Claude Code &middot; Data sourced from <a href="https://developers.cloudflare.com/workers/wrangler/commands/">Cloudflare Workers Docs</a> via Context7 &middot; 2026-05-26
+</footer>
+
+<script>
+function toggleSection(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+</script>
+</body>
+</html>

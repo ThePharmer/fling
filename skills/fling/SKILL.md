@@ -1,93 +1,126 @@
 ---
 name: fling
-description: Deploy artifacts to Cloudflare Workers. Scaffolds wrangler config, runs wrangler deploy, returns a live URL. Use for static HTML, built frontend apps (dist/build folders), or simple Worker scripts.
-when_to_use: Use when the user says "fling this", "deploy to CF", "deploy to cloudflare", "make this live", "publish this", "ship it", "put this on the edge", or wants a live URL for something they just built.
-argument-hint: "[name-or-path]"
+description: Deploy artifacts to Cloudflare Workers via MCP. Scaffolds wrangler config with auto-detected bindings (KV, D1, R2, AI), runs builds, deploys. Also: tail logs, preview, rollback, delete, dev server.
+when_to_use: Use when the user says "fling this", "deploy to CF", "deploy to cloudflare", "make this live", "publish this", "ship it", "put this on the edge", wants a live URL, or says "fling tail/preview/rollback/delete/dev".
+argument-hint: "[subcommand-or-name-or-path]"
 arguments: [target]
 disable-model-invocation: true
 allowed-tools: >
-  Bash(wrangler *)
-  Bash(npx wrangler *)
-  Bash(which wrangler)
-  Bash(node -v)
-  Bash(ls *)
+  mcp__plugin_fling_fling__deploy_worker
+  mcp__plugin_fling_fling__tail_worker
+  mcp__plugin_fling_fling__rollback_worker
+  mcp__plugin_fling_fling__delete_worker
+  mcp__plugin_fling_fling__preview_worker
+  mcp__plugin_fling_fling__dev_worker
   Bash(cat wrangler.toml)
   Bash(cat wrangler.jsonc)
+  Bash(cat package.json)
+  Bash(cat tsconfig.json)
+  Bash(grep *)
+  Bash(jq *)
+  Bash(ls *)
   Bash(mkdir *)
-  Bash(WRANGLER_OUTPUT_FILE_PATH=*)
 ---
 
 ## Pre-flight
 
-!`which wrangler 2>/dev/null || echo "NOT_FOUND"`
-!`wrangler whoami --json 2>/dev/null || echo "NOT_AUTHED"`
+!`python3 -c "import os; print('AUTH_OK' if os.environ.get('CLOUDFLARE_API_TOKEN') else 'NO_TOKEN')" 2>/dev/null || echo "NO_PYTHON"`
 
-If wrangler is NOT_FOUND, tell the user to run `npm i -g wrangler` and stop.
-If auth check is NOT_AUTHED or returns an error, tell the user to run `wrangler login` and stop.
+- NO_PYTHON → Python 3.10+ and `uv` are required. Stop.
+- NO_TOKEN → Configure your Cloudflare API token via `/plugin` settings or set CLOUDFLARE_API_TOKEN env var. Stop.
 
-## Deploy target
+## Subcommand routing
 
-The user's target is: $target
+If $target is one of: **tail, rollback, delete, preview, dev**
+→ Read `${CLAUDE_SKILL_DIR}/references/subcommands-$target.md` and follow those instructions. Stop here.
 
-If $target is empty, detect what to deploy:
-1. If `dist/` or `build/` exists, use that as static asset directory
-2. If `index.html` exists at root, use `.` as static asset directory
-3. If a single `.html` file exists, use `.` as static asset directory
-4. If `src/index.ts` or `src/index.js` exists with an export default containing a fetch handler, treat as Worker script
-5. If a `package.json` exists with a `build` script but no `dist/` or `build/` folder, tell the user: "Looks like you need to run `npm run build` first." and stop.
-6. If none match, ask the user what to deploy
+Otherwise → continue with deploy flow.
 
-If $target is a path, use it directly. If it looks like a name (no `/` or `.`), use it as the project name and still auto-detect the deploy directory.
+## Deploy target detection
 
-## Scaffold wrangler config
+Target: $target. If path → use directly. If name (no `/` or `.`) → project name, auto-detect below.
 
-If no `wrangler.toml` or `wrangler.jsonc` exists, create a `wrangler.jsonc`.
+If $target is empty, detect:
+1. `dist/` or `build/` exists → static asset directory
+2. `index.html` at root → `.` as static asset directory
+3. Single `.html` file → `.` as static asset directory
+4. `src/index.ts` or `src/index.js` with fetch handler → Worker script
+5. `package.json` with `build` script but no `dist/`/`build/`:
+   - Framework detected → flag `$AUTOCONFIG=true`, continue
+   - `@cloudflare/vite-plugin` in deps → build handled by plugin, continue
+   - Otherwise → "Run `npm run build` first." Stop.
+6. None match → ask user what to deploy
 
-Read templates from `${CLAUDE_SKILL_DIR}/references/wrangler-templates.md` for the correct format.
+## Detection engine
 
-Derive the project name:
-1. Use $target if it's a name (not a path)
-2. Otherwise use the parent directory name
-3. Sanitize: lowercase, strip non-alphanumeric characters except hyphens, collapse multiple hyphens, remove leading/trailing hyphens, truncate to 63 chars. Must match: `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`
+### Binding detection
 
-If a wrangler config already exists (either .toml or .jsonc), use it as-is. Do not overwrite.
+**HIGH confidence (auto-add):**
 
-## Confirm
+| Binding | Signal |
+|---|---|
+| D1 | `env.X.prepare()` chain (`.bind()`/`.first()`/`.run()`/`.all()`/`.raw()`) |
+| KV | `env.X.getWithMetadata()` |
+| R2 | `env.X.createMultipartUpload()` / `.resumeMultipartUpload()` |
+| AI | `env.X.run("@cf/...")` |
+| Any | TS `Env` interface types: `KVNamespace`, `D1Database`, `R2Bucket`, `Ai` |
 
-Show the user:
-- Project name
-- What's being deployed (directory or script)
-- Expected URL pattern: `https://<name>.<subdomain>.workers.dev`
+**MEDIUM confidence (confirm with user):**
 
-Ask: "Fling to <name>.workers.dev? (y/n)"
+| Binding | Signal |
+|---|---|
+| KV | `env.X.get()`/`.put()`/`.list()` alone |
+| R2 | `env.X.get()`/`.put()`/`.head()` alone |
+| D1 | `env.X.exec()` alone |
 
-## Deploy
+AI ALWAYS confirms regardless of confidence  -  billing impact (HC-2).
 
-Run:
-```bash
-WRANGLER_OUTPUT_FILE_PATH=/tmp/fling-deploy-out.json wrangler deploy
-```
+Per binding: use env property name as binding name, validate as JS identifier, deduplicate AI to one per Worker, skip if already in existing config.
 
-Parse the structured output file for the deployed URL:
-```bash
-grep '"type":"deploy"' /tmp/fling-deploy-out.json | jq -r '.targets[0]'
-```
+### Secret detection
 
-If `WRANGLER_OUTPUT_FILE_PATH` is not supported (older wrangler), fall back to extracting the URL from stdout via regex.
+If env.X where X contains KEY/SECRET/TOKEN/PASSWORD/CREDENTIAL/AUTH → tell user: "Set in a separate terminal: `wrangler secret put X`". NEVER run any command that surfaces secret values.
 
-## Secrets — NEVER handle secret values
+### Build detection
 
-Everything in this conversation — including tool output and `!` backtick injection — is visible to the LLM. Secret values (API keys, tokens, passwords) must NEVER pass through this skill.
+Check package.json for frameworks: next, astro, @sveltejs/kit, nuxt, vite, @angular/core, react-router, solid-start, @tanstack/start. Flag autoconfig vs build block vs vite plugin. Warn about monorepo workspaces.
 
-If the deployed Worker needs secrets (e.g., code references `env.API_KEY`, `env.DATABASE_URL`):
-1. Tell the user which secrets are needed
-2. Tell them to run `wrangler secret put SECRET_NAME` **in a separate terminal** — not here
-3. Do NOT offer to run the command, accept the value as input, read `.env` files, or echo environment variables
-4. Do NOT run `printenv`, `env`, `cat .env`, or any command that would surface secret values
+### SPA detection
 
-The skill's role is detection and instruction only. The user handles secret values entirely outside Claude Code.
+SPA framework + static assets → `not_found_handling: "single-page-application"`.
+Worker + API routes → `run_worker_first` (array or boolean `true`).
 
-## Result
+### Cron detection
 
-On success: "Flung! Live at <URL>"
-On failure: surface the wrangler error output verbatim. Do not swallow errors.
+`scheduled()` handler found → prompt user for cron expression.
+
+## Config scaffolding
+
+Read `${CLAUDE_SKILL_DIR}/references/deploy-templates.md` for templates.
+
+- No wrangler config → scaffold `wrangler.jsonc` with detected bindings/build/SPA/cron.
+- Existing config → do NOT overwrite. Inform user of any missing bindings to add manually.
+- Name: $target if name, else parent dir. Sanitize: `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`.
+
+## Confirmation + billing warnings
+
+Display: project name, deploy type, detected bindings (grouped HIGH/MEDIUM), build step, URL.
+
+**Billing warnings (HC-2) by tier:**
+- AI (any tier): "Workers AI: local dev bills neurons. 10K neurons/day free."
+- AI + paid: "Overage: $0.011 per 1K neurons."
+- AI + free: "When neurons exhausted, AI calls return errors."
+- Cron + free: "Free tier: 10ms CPU limit per cron invocation."
+- D1 provisioned: "D1 auto-provisioned  -  run `wrangler d1 list --json` for database_id after deploy."
+- Deploy failure + provisioning: "Check Cloudflare dashboard for orphaned resources."
+
+Ask: "Fling to `<name>.workers.dev`? (y/n)"
+
+## Deploy + result handling
+
+Use the `deploy_worker` MCP tool with the script path. Set `autoconfig=true` if $AUTOCONFIG is set.
+
+Parse the result for URL and version info.
+
+- Success: "Flung! Live at `<URL>`" + provisioning notices (D1 database_id, etc.).
+- Failure: surface error verbatim + orphan resource warning if provisioning was involved.

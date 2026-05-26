@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Environment / secrets
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+.credentials.json
+
+# Wrangler
+.wrangler/
+wrangler-output.json
+
+# Node (if wrangler or frameworks pull deps)
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Claude Code local state
+.claude/settings.local.json

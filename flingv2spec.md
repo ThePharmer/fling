@@ -1,10 +1,10 @@
-# Fling — V2 Spec
+# Fling  -  V2 Spec
 
 > Expand Fling from "artifact → live URL" to "artifact → live app with storage, AI, and lifecycle management."
 
 **Status:** Draft
 **Date:** 2026-05-11
-**Depends on:** None (V1 files exist but are unreleased — this spec supersedes V1)
+**Depends on:** None (V1 files exist but are unreleased  -  this spec supersedes V1)
 **Platform:** Claude Code skill (plugin distribution)
 **Runtime:** Cloudflare Workers via Wrangler
 
@@ -16,13 +16,13 @@
 2. [Glossary](#glossary)
 3. [V2 Scope Rule](#v2-scope-rule)
 4. [Hard Constraints](#hard-constraints)
-5. [Skill Architecture — Progressive Disclosure](#skill-architecture--progressive-disclosure)
+5. [Skill Architecture  -  Progressive Disclosure](#skill-architecture--progressive-disclosure)
 6. [Pre-flight Enhancements](#pre-flight-enhancements)
-7. [Feature Specs — Critical](#feature-specs--critical)
-8. [Feature Specs — High](#feature-specs--high)
-9. [Feature Specs — Medium](#feature-specs--medium)
+7. [Feature Specs  -  Critical](#feature-specs--critical)
+8. [Feature Specs  -  High](#feature-specs--high)
+9. [Feature Specs  -  Medium](#feature-specs--medium)
 10. [Error Taxonomy](#error-taxonomy)
-11. [Config Schema — Named Constants](#config-schema--named-constants)
+11. [Config Schema  -  Named Constants](#config-schema--named-constants)
 12. [Known Constraints from V1](#known-constraints-from-v1)
 13. [Testing Strategy](#testing-strategy)
 14. [Success Criteria](#success-criteria)
@@ -56,7 +56,7 @@ V2 extends Fling so that Claude Code sessions producing apps with databases, cro
 
 V1's rule was: "If it's not required to go from artifact to live URL, it's not V1."
 
-V2's rule: **If it can't be auto-scaffolded with zero pre-setup by the user (beyond `wrangler login`), it's not V2.** Auto-provisioning is the enabler — features that require manual resource creation via the CF dashboard are deferred to V3.
+V2's rule: **If it can't be auto-scaffolded with zero pre-setup by the user (beyond `wrangler login`), it's not V2.** Auto-provisioning is the enabler  -  features that require manual resource creation via the CF dashboard are deferred to V3.
 
 Exception: secrets always require user action outside Claude Code (hard constraint).
 
@@ -66,7 +66,7 @@ Exception: secrets always require user action outside Claude Code (hard constrai
 
 ### HC-1: Secrets Never Pass Through the LLM
 
-Everything in the Claude Code conversation — including `!` backtick output, Bash tool results, and user input — is visible to the model and potentially logged. Secret values (API keys, tokens, passwords, connection strings) must NEVER flow through the skill in any form.
+Everything in the Claude Code conversation  -  including `!` backtick output, Bash tool results, and user input  -  is visible to the model and potentially logged. Secret values (API keys, tokens, passwords, connection strings) must NEVER flow through the skill in any form.
 
 **The skill's role is detection and instruction only:**
 1. Detect that secrets are needed (scan code for `env.SECRET_NAME` patterns)
@@ -78,7 +78,7 @@ Everything in the Claude Code conversation — including `!` backtick output, Ba
 **Prohibited commands in the skill:**
 - `cat .env*`, `cat *.env`
 - `printenv`, `env`, `set` (shell)
-- `wrangler secret put` (interactive — value enters conversation if run via Bash tool)
+- `wrangler secret put` (interactive  -  value enters conversation if run via Bash tool)
 - `echo $SECRET_*`, `echo $API_*`, `echo $DB_*`
 - Any command piping secret values through stdout
 
@@ -94,7 +94,7 @@ Any feature with billing implications beyond the free tier must surface a warnin
 
 ---
 
-## Skill Architecture — Progressive Disclosure
+## Skill Architecture  -  Progressive Disclosure
 
 ### Directory Structure
 
@@ -120,7 +120,7 @@ fling/
 
 ### Routing Logic in SKILL.md
 
-The SKILL.md body stays lean — it handles:
+The SKILL.md body stays lean  -  it handles:
 1. Pre-flight checks (wrangler, auth, version, tier)
 2. Subcommand routing (if first arg is a known subcommand, read the reference file)
 3. Core deploy flow (V1 behavior, enhanced with binding detection)
@@ -175,10 +175,10 @@ Surface tier-relevant warnings during deploy:
 
 | Tier | Warning Triggers |
 |------|-----------------|
-| Free | Cron trigger added (10ms CPU limit), D1 binding (50 queries/invocation limit, 500MB DB cap), Workers AI (10K neurons/day hard cap, no overage — just stops), KV (1K writes/day) |
+| Free | Cron trigger added (10ms CPU limit), D1 binding (50 queries/invocation limit, 500MB DB cap), Workers AI (10K neurons/day hard cap, no overage  -  just stops), KV (1K writes/day) |
 | Paid | Workers AI overage pricing ($0.011/1K neurons) |
 
-Format: "Free tier detected. Your cron Worker has a 10ms CPU limit per invocation — most meaningful work needs a paid plan ($5/mo)."
+Format: "Free tier detected. Your cron Worker has a 10ms CPU limit per invocation  -  most meaningful work needs a paid plan ($5/mo)."
 
 ### Subdomain Resolution
 
@@ -196,7 +196,7 @@ https://<name>.<subdomain>.workers.dev
 
 ---
 
-## Feature Specs — Critical
+## Feature Specs  -  Critical
 
 ### Auto Resource Provisioning
 
@@ -208,7 +208,7 @@ https://<name>.<subdomain>.workers.dev
 
 **Skill behavior:**
 1. When scaffolding a `wrangler.jsonc` with bindings, omit `id`/`database_id` fields
-2. On deploy success, Wrangler mutates the config file — inform the user: "Wrangler created your [KV/D1/R2] resources and updated wrangler.jsonc with their IDs. Commit this file."
+2. On deploy success, Wrangler mutates the config file  -  inform the user: "Wrangler created your [KV/D1/R2] resources and updated wrangler.jsonc with their IDs. Commit this file."
 3. If deploy fails mid-provisioning, warn: "Some resources may have been created but deploy failed. Check your Cloudflare dashboard for orphaned resources."
 
 **Restrictions:**
@@ -219,7 +219,7 @@ https://<name>.<subdomain>.workers.dev
 
 ---
 
-## Feature Specs — High
+## Feature Specs  -  High
 
 ### Binding Detection and Scaffolding
 
@@ -233,11 +233,11 @@ https://<name>.<subdomain>.workers.dev
 | D1 | `env.DB`, `env.DATABASE` or any `env.X` with `.prepare()`/`.exec()`/`.batch()` calls | `"d1_databases": [{ "binding": "X", "database_name": "..." }]` |
 | R2 | `env.BUCKET`, `env.STORAGE` or any `env.X` with `.put()`/`.get()`/`.delete()` + `.body`/`.arrayBuffer()` | `"r2_buckets": [{ "binding": "X", "bucket_name": "..." }]` |
 | AI | `env.AI` or any `env.X` with `.run()` on a model string `@cf/` | `"ai": { "binding": "X" }` |
-| Secrets | `env.API_KEY`, `env.SECRET_*`, `env.TOKEN`, `env.*_KEY`, `env.*_SECRET` | No config — trigger HC-1 secrets flow |
+| Secrets | `env.API_KEY`, `env.SECRET_*`, `env.TOKEN`, `env.*_KEY`, `env.*_SECRET` | No config  -  trigger HC-1 secrets flow |
 
 **Behavior:**
 1. If no `wrangler.jsonc` exists and the skill is scaffolding one, add detected bindings to the generated config
-2. If `wrangler.jsonc` already exists, do NOT modify it — inform the user which bindings appear to be missing
+2. If `wrangler.jsonc` already exists, do NOT modify it  -  inform the user which bindings appear to be missing
 3. Read templates from `${CLAUDE_SKILL_DIR}/references/binding-templates.md`
 4. For AI bindings, display billing warning (HC-2) before adding
 
@@ -252,7 +252,7 @@ https://<name>.<subdomain>.workers.dev
    - `dependencies` or `devDependencies` containing: `next`, `astro`, `@sveltejs/kit`, `nuxt`, `vite`, `@angular/core`, `react-router`, `solid-start`, `@tanstack/start`
 2. If framework detected AND wrangler ≥ 4.55.0: suggest `wrangler deploy --x-autoconfig`
 3. If framework detected AND wrangler < 4.55.0: generate `[build]` block with `npm run build`
-4. **Exception — Vite plugin:** If `@cloudflare/vite-plugin` is in dependencies, do NOT generate a `[build]` block (the plugin handles builds internally)
+4. **Exception  -  Vite plugin:** If `@cloudflare/vite-plugin` is in dependencies, do NOT generate a `[build]` block (the plugin handles builds internally)
 5. If `package.json` has a `build` script but no recognized framework: generate `[build]` with `npm run build`
 6. If no `package.json` or no `build` script: skip (V1 behavior)
 
@@ -269,7 +269,7 @@ https://<name>.<subdomain>.workers.dev
 
 **Gotchas to surface:**
 - Build timeout: 20 minutes hard limit
-- Monorepo: Wrangler only sees the directory where `wrangler deploy` runs — workspace-root dependencies may not resolve. Warn if `workspaces` field exists in `package.json`.
+- Monorepo: Wrangler only sees the directory where `wrangler deploy` runs  -  workspace-root dependencies may not resolve. Warn if `workspaces` field exists in `package.json`.
 
 ### SPA / Full-Stack Static Assets
 
@@ -300,7 +300,7 @@ https://<name>.<subdomain>.workers.dev
 }
 ```
 
-**Critical gotcha — navigation request bypass:** For `compatibility_date` ≥ 2025-04-01, browser navigation requests (`Sec-Fetch-Mode: navigate`) bypass the Worker and serve `index.html` directly. This means:
+**Critical gotcha  -  navigation request bypass:** For `compatibility_date` ≥ 2025-04-01, browser navigation requests (`Sec-Fetch-Mode: navigate`) bypass the Worker and serve `index.html` directly. This means:
 - Browser navigating to `/api/date` serves the SPA shell, NOT the API
 - API routes only work for `fetch()` calls (non-navigation requests)
 - OAuth callbacks that redirect to a Worker route will fail
@@ -331,7 +331,7 @@ Add a comment to generated `wrangler.jsonc`:
 ```
 
 **Gotchas to surface:**
-- Free tier: 10ms CPU limit per invocation — warn that most meaningful work requires a paid plan
+- Free tier: 10ms CPU limit per invocation  -  warn that most meaningful work requires a paid plan
 - Non-standard weekday numbering: 1=Sunday through 7=Saturday (not Unix 0=Sunday). Add comment to generated config.
 - 5 cron triggers per account on free tier
 - Changes take up to 15 minutes to propagate
@@ -350,7 +350,7 @@ Add a comment to generated `wrangler.jsonc`:
 
 **Mandatory warnings (HC-2):**
 1. "Workers AI billing: local dev (`wrangler dev`) always hits the live API. Every `wrangler dev` session consumes your 10,000 neuron/day free allowance."
-2. Free tier: "When neurons are exhausted, AI calls return errors — no graceful degradation."
+2. Free tier: "When neurons are exhausted, AI calls return errors  -  no graceful degradation."
 3. Paid tier: "Overage is $0.011 per 1,000 neurons."
 
 **Model name validation:** If code references a model string, verify it starts with `@cf/`. Common models: `@cf/meta/llama-3.1-8b-instruct`, `@cf/baai/bge-base-en-v1.5` (embeddings), `@cf/stabilityai/stable-diffusion-xl-base-1.0` (image gen).
@@ -371,12 +371,12 @@ Add a comment to generated `wrangler.jsonc`:
 **Gotchas:**
 - Max 10 concurrent tail sessions per Worker
 - High-traffic Workers enter sampling mode (some logs dropped)
-- WebSocket handler logs are buffered until client disconnects — useless for live debugging of WS connections
+- WebSocket handler logs are buffered until client disconnects  -  useless for live debugging of WS connections
 - Tell user to press Ctrl+C to stop
 
 ---
 
-## Feature Specs — Medium
+## Feature Specs  -  Medium
 
 ### Preview Deployments
 
@@ -415,7 +415,7 @@ Add a comment to generated `wrangler.jsonc`:
 4. Display: "Rolled back to version <id>. Code reverted, but routes/triggers and resource data are unchanged."
 
 **Critical warnings:**
-- Routes and cron triggers are NOT rolled back — only code
+- Routes and cron triggers are NOT rolled back  -  only code
 - KV/D1/R2 data is NOT reverted
 - Secret values are NOT reverted (current secrets apply to rolled-back code)
 - Blocked if Durable Object migrations occurred between versions
@@ -446,7 +446,7 @@ Add a comment to generated `wrangler.jsonc`:
 
 **What:** Map a custom domain to a deployed Worker.
 
-**Not a subcommand** — integrated into the deploy flow as an option.
+**Not a subcommand**  -  integrated into the deploy flow as an option.
 
 **Behavior:**
 1. After successful deploy, if user passed `--domain app.example.com`: add route to `wrangler.jsonc` and redeploy
@@ -458,7 +458,7 @@ Add a comment to generated `wrangler.jsonc`:
 
 **Gotchas to surface:**
 - TLS provisioning can take minutes to hours (rarely, days)
-- No wildcard domain support — each hostname needs a separate route entry
+- No wildcard domain support  -  each hostname needs a separate route entry
 - CAA DNS records can block certificate issuance
 - DNS records are NOT cleaned up on `wrangler delete`
 
@@ -476,9 +476,9 @@ Add a comment to generated `wrangler.jsonc`:
 3. Optional: `--tunnel` flag creates a public `trycloudflare.com` URL for sharing
 
 **Gotchas:**
-- Workers AI: local dev always hits the live API (no local simulation) — bills neurons
+- Workers AI: local dev always hits the live API (no local simulation)  -  bills neurons
 - Port 8787 conflicts: no auto-fallback. If port is in use, suggest `--port 8788`
-- Quick Tunnel (`--tunnel`) is unreliable — QUIC timeouts, DNS failures. Not suitable for production-like sharing.
+- Quick Tunnel (`--tunnel`) is unreliable  -  QUIC timeouts, DNS failures. Not suitable for production-like sharing.
 - KV/D1/R2 are simulated locally by default (data does not persist to Cloudflare)
 
 ---
@@ -508,27 +508,27 @@ Add a comment to generated `wrangler.jsonc`:
 
 ---
 
-## Config Schema — Named Constants
+## Config Schema  -  Named Constants
 
 | Constant | Type | Default | Valid Range | Used By |
 |----------|------|---------|-------------|---------|
-| `WRANGLER_MIN_VERSION_AUTOPROVISION` | semver | `4.45.0` | — | Pre-flight version gate |
-| `WRANGLER_MIN_VERSION_PREVIEW_ALIAS` | semver | `4.21.0` | — | Preview subcommand |
-| `WRANGLER_MIN_VERSION_AUTOCONFIG` | semver | `4.55.0` | — | Build step framework detection |
-| `WRANGLER_MIN_VERSION_RUN_WORKER_FIRST_ARRAY` | semver | `4.20.0` | — | SPA full-stack config |
-| `WRANGLER_MIN_VERSION_STATIC_100K` | semver | `4.34.0` | — | Static asset file count |
+| `WRANGLER_MIN_VERSION_AUTOPROVISION` | semver | `4.45.0` |  -  | Pre-flight version gate |
+| `WRANGLER_MIN_VERSION_PREVIEW_ALIAS` | semver | `4.21.0` |  -  | Preview subcommand |
+| `WRANGLER_MIN_VERSION_AUTOCONFIG` | semver | `4.55.0` |  -  | Build step framework detection |
+| `WRANGLER_MIN_VERSION_RUN_WORKER_FIRST_ARRAY` | semver | `4.20.0` |  -  | SPA full-stack config |
+| `WRANGLER_MIN_VERSION_STATIC_100K` | semver | `4.34.0` |  -  | Static asset file count |
 | `PROJECT_NAME_MAX_LENGTH` | int | `63` | 1–63 | Name sanitization |
-| `PROJECT_NAME_REGEX` | regex | `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$` | — | Name validation |
-| `DEPLOY_OUTPUT_PATH` | path | `/tmp/fling-deploy-out.json` | — | Structured output file |
-| `FREE_TIER_KV_WRITES_PER_DAY` | int | `1000` | — | Tier warning |
-| `FREE_TIER_D1_QUERIES_PER_INVOCATION` | int | `50` | — | Tier warning |
-| `FREE_TIER_D1_DB_SIZE_MB` | int | `500` | — | Tier warning |
-| `FREE_TIER_AI_NEURONS_PER_DAY` | int | `10000` | — | Tier warning |
-| `FREE_TIER_CRON_TRIGGERS_PER_ACCOUNT` | int | `5` | — | Tier warning |
-| `FREE_TIER_CRON_CPU_MS` | int | `10` | — | Tier warning |
-| `BUILD_TIMEOUT_MINUTES` | int | `20` | — | Build step |
-| `SKILL_BODY_TARGET_LINES` | int | `200` | — | Architecture constraint |
-| `REFERENCE_FILE_TARGET_LINES` | int | `100` | — | Architecture constraint |
+| `PROJECT_NAME_REGEX` | regex | `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$` |  -  | Name validation |
+| `DEPLOY_OUTPUT_PATH` | path | `/tmp/fling-deploy-out.json` |  -  | Structured output file |
+| `FREE_TIER_KV_WRITES_PER_DAY` | int | `1000` |  -  | Tier warning |
+| `FREE_TIER_D1_QUERIES_PER_INVOCATION` | int | `50` |  -  | Tier warning |
+| `FREE_TIER_D1_DB_SIZE_MB` | int | `500` |  -  | Tier warning |
+| `FREE_TIER_AI_NEURONS_PER_DAY` | int | `10000` |  -  | Tier warning |
+| `FREE_TIER_CRON_TRIGGERS_PER_ACCOUNT` | int | `5` |  -  | Tier warning |
+| `FREE_TIER_CRON_CPU_MS` | int | `10` |  -  | Tier warning |
+| `BUILD_TIMEOUT_MINUTES` | int | `20` |  -  | Build step |
+| `SKILL_BODY_TARGET_LINES` | int | `200` |  -  | Architecture constraint |
+| `REFERENCE_FILE_TARGET_LINES` | int | `100` |  -  | Architecture constraint |
 
 ---
 
@@ -614,28 +614,28 @@ V2 is done when:
 
 Deferred to V3+:
 
-- **Durable Objects** — migration management is too complex to auto-scaffold
-- **Queues** — advanced async pattern, unlikely in quick-deploy scenarios
-- **Hyperdrive** — requires external PostgreSQL database
-- **Workers for Platforms** — meta-platform feature
-- **Email Workers** — requires domain-level Email Routing setup
-- **Environment blocks** (`[env.staging]`) — auto-provisioning doesn't support them, adds complexity counter to "fling it" ethos
-- **Gradual rollouts** (traffic splitting) — no native orchestration; scripting required
-- **D1 migration management** — auto-running migrations is too dangerous; users should run `wrangler d1 migrations apply --remote` directly
-- **PostToolUse redaction hooks** — recommended in README but not bundled in V2 skill
-- **`/fling promote`** — promoting preview to production (deferred until preview is validated)
+- **Durable Objects**  -  migration management is too complex to auto-scaffold
+- **Queues**  -  advanced async pattern, unlikely in quick-deploy scenarios
+- **Hyperdrive**  -  requires external PostgreSQL database
+- **Workers for Platforms**  -  meta-platform feature
+- **Email Workers**  -  requires domain-level Email Routing setup
+- **Environment blocks** (`[env.staging]`)  -  auto-provisioning doesn't support them, adds complexity counter to "fling it" ethos
+- **Gradual rollouts** (traffic splitting)  -  no native orchestration; scripting required
+- **D1 migration management**  -  auto-running migrations is too dangerous; users should run `wrangler d1 migrations apply --remote` directly
+- **PostToolUse redaction hooks**  -  recommended in README but not bundled in V2 skill
+- **`/fling promote`**  -  promoting preview to production (deferred until preview is validated)
 
 ---
 
 ## Open Questions
 
-1. **Auto-provisioning stability:** Beta since October 2025. Should V2 wait for GA, or ship with beta warnings? (Recommendation: ship with warnings — the feature is 7+ months old and the only known issue is env-block support, which V2 doesn't use.)
+1. **Auto-provisioning stability:** Beta since October 2025. Should V2 wait for GA, or ship with beta warnings? (Recommendation: ship with warnings  -  the feature is 7+ months old and the only known issue is env-block support, which V2 doesn't use.)
 
-2. **Binding detection false positives:** The `env.X.get()` pattern could match non-KV code. Should detection require multiple signals (e.g., both `.get()` AND `.put()`) or is one sufficient? (Recommendation: single signal + confirmation prompt — "Detected KV binding 'CACHE'. Include in config? (y/n)")
+2. **Binding detection false positives:** The `env.X.get()` pattern could match non-KV code. Should detection require multiple signals (e.g., both `.get()` AND `.put()`) or is one sufficient? (Recommendation: single signal + confirmation prompt  -  "Detected KV binding 'CACHE'. Include in config? (y/n)")
 
 3. **Framework autoconfig vs manual `[build]`:** Should V2 prefer `--x-autoconfig` (less control, more magic) or explicit `[build]` generation (more transparent)? (Recommendation: autoconfig when available, with `--x-autoconfig` flag shown in output so user understands what happened.)
 
-4. **Dev server in skill context:** `/fling dev` starts a long-running process. Should the skill start it and return, or should it block? (Recommendation: start and return — tell user "Dev server running. Press Ctrl+C in the terminal to stop.")
+4. **Dev server in skill context:** `/fling dev` starts a long-running process. Should the skill start it and return, or should it block? (Recommendation: start and return  -  tell user "Dev server running. Press Ctrl+C in the terminal to stop.")
 
 5. **Preview URL format:** The `<VERSION_PREFIX>-<WORKER_NAME>` format is opaque. Should `/fling preview` also suggest a human-readable alias? (Recommendation: yes, if wrangler ≥ 4.21.0.)
 
@@ -644,8 +644,8 @@ Deferred to V3+:
 ## References
 
 - [Fling V1 Spec](/srv/projects/fling/flingv1spec-revised.md)
-- [Claude Code Skills Docs](https://code.claude.com/docs/en/skills) — `${CLAUDE_SKILL_DIR}`, `allowed-tools`, `arguments`, `disable-model-invocation`, `!` backtick syntax
-- [Claude Code Hooks Docs](https://code.claude.com/docs/en/hooks) — PostToolUse `updatedToolOutput` (v2.1.121+)
+- [Claude Code Skills Docs](https://code.claude.com/docs/en/skills)  -  `${CLAUDE_SKILL_DIR}`, `allowed-tools`, `arguments`, `disable-model-invocation`, `!` backtick syntax
+- [Claude Code Hooks Docs](https://code.claude.com/docs/en/hooks)  -  PostToolUse `updatedToolOutput` (v2.1.121+)
 - [Cloudflare Workers Docs](https://developers.cloudflare.com/workers/)
 - [Wrangler Configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)
 - [Auto Resource Provisioning](https://developers.cloudflare.com/changelog/post/2025-10-24-automatic-resource-provisioning/)

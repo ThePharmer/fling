@@ -1,10 +1,17 @@
 {
-  "version": "1.0.0",
+  "version": "3.0.0",
   "name": "fling",
-  "description": "Deploy artifacts from Claude Code to Cloudflare Workers in one command.",
+  "description": "Deploy artifacts from Claude Code to Cloudflare Workers via MCP server with secure credential isolation.",
   "author": { "name": "ThePharmer" },
   "homepage": "https://github.com/thepharmer/fling",
   "repository": "https://github.com/thepharmer/fling",
   "license": "MIT",
-  "skills": ["./skills/"]
+  "userConfig": {
+    "cf_api_token": {
+      "title": "Cloudflare API Token",
+      "description": "Cloudflare API token with Workers permissions",
+      "type": "string",
+      "sensitive": true
+    }
+  }
 }

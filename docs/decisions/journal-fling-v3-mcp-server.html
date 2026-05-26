@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Journal: Fling V3 MCP Server</title>
+<style>
+  :root {
+    --badge-deviation: #dc2626;
+    --badge-spec-gap: #d97706;
+    --badge-design: #2563eb;
+    --badge-tradeoff: #7c3aed;
+    --badge-open: #0d9488;
+    --badge-discovery: #16a34a;
+    --badge-note: #6b7280;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+    color: #1a1a1a;
+    background: #fafafa;
+  }
+  h1 { font-size: 1.6rem; margin-bottom: 0.3rem; }
+  .meta { color: #666; font-size: 0.9rem; margin-bottom: 1.5rem; }
+  .meta span { display: inline-block; margin-right: 1.5rem; }
+
+  .summary-box {
+    background: #fff;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 1.2rem 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .summary-box h2 { font-size: 1.1rem; margin-bottom: 0.8rem; }
+  .summary-box .pending { color: #d97706; font-style: italic; }
+
+  .session-header {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 2rem 0 1rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 2px solid #e5e7eb;
+  }
+
+  details {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    margin-bottom: 0.75rem;
+    overflow: hidden;
+  }
+  details[open] { border-color: #d1d5db; }
+  summary {
+    padding: 0.7rem 1rem;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    user-select: none;
+  }
+  summary:hover { background: #f9fafb; }
+  .entry-body {
+    padding: 0.5rem 1rem 1rem;
+    font-size: 0.9rem;
+    border-top: 1px solid #f3f4f6;
+  }
+  .entry-body p { margin-bottom: 0.5rem; }
+  .entry-body strong { font-size: 0.8rem; text-transform: uppercase; color: #555; letter-spacing: 0.03em; }
+
+  .badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    color: #fff;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .badge-deviation   { background: var(--badge-deviation); }
+  .badge-spec-gap    { background: var(--badge-spec-gap); }
+  .badge-design      { background: var(--badge-design); }
+  .badge-tradeoff    { background: var(--badge-tradeoff); }
+  .badge-open        { background: var(--badge-open); }
+  .badge-discovery   { background: var(--badge-discovery); }
+  .badge-note        { background: var(--badge-note); }
+
+  code {
+    background: #f3f4f6;
+    padding: 0.1em 0.35em;
+    border-radius: 3px;
+    font-size: 0.85em;
+  }
+  ul, ol { margin-left: 1.2rem; margin-bottom: 0.5rem; }
+  li { margin-bottom: 0.2rem; }
+</style>
+</head>
+<body>
+
+<h1>Implementation Journal: Fling V3 MCP Server</h1>
+<div class="meta">
+  <span><strong>Spec:</strong> docs/superpowers/specs/2026-05-19-fling-v3-mcp-server-spec.md</span>
+  <span><strong>Plan:</strong> docs/superpowers/specs/2026-05-19-fling-v3-implementation-plan.md</span>
+  <span><strong>Status:</strong> in-progress</span>
+</div>
+
+<div class="summary-box">
+  <h2>Summary</h2>
+  <p class="pending">Implementation in progress. Summary will be populated on completion.</p>
+</div>
+
+<!-- ============================================================ -->
+<div class="session-header">Session 1 &mdash; 2026-05-19 (Planning &amp; Research)</div>
+<!-- ============================================================ -->
+
+<details>
+  <summary>
+    <span class="badge badge-deviation">Deviation</span>
+    MCP server name changed from <code>fling-deploy</code> to <code>fling</code>
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> The V3 spec defines the MCP server key as <code>"fling-deploy"</code> in <code>.mcp.json</code>, producing tool names like <code>mcp__fling-deploy__deploy_worker</code>.</p>
+    <p><strong>Decision:</strong> Changed to <code>"fling"</code>. Research of official plugins (sentry, context7, serena) confirmed the convention is server name = plugin name. Additionally, plugin MCP tools use the pattern <code>mcp__plugin_&lt;plugin&gt;_&lt;server&gt;__&lt;tool&gt;</code>, so using <code>"fling"</code> produces <code>mcp__plugin_fling_fling__deploy_worker</code> (47 chars) vs <code>mcp__plugin_fling_fling-deploy__deploy_worker</code> (54 chars). GitHub issue #20983 documents a 64-char API limit on tool names &mdash; shorter is safer.</p>
+    <p><strong>Impact:</strong> All 6 tool names in SKILL.md <code>allowed-tools</code> change. The <code>.mcp.json</code> server key changes. The <code>validate.sh</code> Check 11 looks for <code>"fling"</code> not <code>"fling-deploy"</code>.</p>
+    <p><strong>Reversibility:</strong> easy &mdash; rename the key in <code>.mcp.json</code> and update SKILL.md frontmatter.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-deviation">Deviation</span>
+    <code>requirements.txt</code> replaced with <code>pyproject.toml</code>
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> Spec calls for <code>servers/fling-mcp/requirements.txt</code> with <code>mcp&gt;=1.0</code>.</p>
+    <p><strong>Decision:</strong> Replaced with <code>pyproject.toml</code> for two reasons: (1) the version pin <code>mcp&gt;=1.0</code> is outdated &mdash; current stable is 1.27.1, and the FastMCP interface requires &gt;=1.25; (2) real Python MCP plugins (Serena) use <code>uvx</code> which requires an installable package. A <code>pyproject.toml</code> enables both <code>pip install .</code> and future <code>uvx</code> support. Pin set to <code>mcp&gt;=1.25,&lt;2</code>.</p>
+    <p><strong>Impact:</strong> <code>validate.sh</code> Check 10 still validates <code>server.py</code> syntax; the packaging file change doesn't affect validation.</p>
+    <p><strong>Reversibility:</strong> easy &mdash; can always add a <code>requirements.txt</code> back alongside.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-deviation">Deviation</span>
+    Removed SessionStart hook for Python dependency management
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> Spec suggests the plugin auto-install Python deps. The implementation plan initially proposed a SessionStart hook with <code>pip install -t</code> into <code>CLAUDE_PLUGIN_DATA/site-packages</code>.</p>
+    <p><strong>Decision:</strong> Removed entirely. Research of all official Claude Code plugins found zero examples of SessionStart + pip install. The ecosystem uses <code>uv</code>/<code>uvx</code> (Serena). Following established patterns over theoretical docs. Deps are handled by <code>uv run</code> with PEP 723 inline script metadata instead.</p>
+    <p><strong>Impact:</strong> No manual dependency install needed. <code>uv run</code> auto-resolves deps from inline metadata. The <code>.mcp.json</code> no longer needs <code>PYTHONPATH</code> env var. Plugin.json has no hooks section.</p>
+    <p><strong>Reversibility:</strong> easy &mdash; can add the hook later if the ecosystem shifts.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-discovery">Discovery</span>
+    <code>WRANGLER_OUTPUT_FILE_PATH</code> produces ND-JSON, not single JSON
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> The V3 spec's <code>deploy_worker</code> tool assumes <code>WRANGLER_OUTPUT_FILE_PATH</code> produces a single JSON object.</p>
+    <p><strong>Decision:</strong> Wrangler actually produces ND-JSON (newline-delimited JSON) &mdash; one object per line, each with a <code>"type"</code> field. The deploy result has <code>"type": "deploy"</code> with <code>worker_name</code>, <code>version_id</code>, and <code>targets</code> fields. The server must parse line-by-line and filter by type.</p>
+    <p><strong>Impact:</strong> <code>server.py</code> deploy parsing is more complex than spec implies. Must handle the session entry (<code>"type": "wrangler-session"</code>) before the deploy entry.</p>
+    <p><strong>Reversibility:</strong> n/a &mdash; this is a factual constraint from wrangler.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-discovery">Discovery</span>
+    Plugin MCP tool naming uses <code>mcp__plugin_</code> prefix
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> The V3 spec defines tool names as <code>mcp__fling-deploy__deploy_worker</code> without a plugin namespace.</p>
+    <p><strong>Decision:</strong> Plugin-provided MCP tools use the pattern <code>mcp__plugin_&lt;plugin-name&gt;_&lt;server-name&gt;__&lt;tool-name&gt;</code>. Confirmed by observing live tools: <code>mcp__plugin_serena_serena__activate_project</code>, <code>mcp__plugin_context7_context7__query-docs</code>. The spec's tool names would never match.</p>
+    <p><strong>Impact:</strong> Critical &mdash; wrong tool names in <code>allowed-tools</code> would mean the skill has zero usable tools. All 6 tool names in SKILL.md must use the full namespaced pattern.</p>
+    <p><strong>Reversibility:</strong> n/a &mdash; this is a platform constraint.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-discovery">Discovery</span>
+    Known bugs in <code>userConfig</code> prompting (#39455, #39827)
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> The spec relies on <code>userConfig</code> with <code>sensitive: true</code> for token collection at plugin install time.</p>
+    <p><strong>Decision:</strong> GitHub issues #39455 and #39827 report that <code>userConfig</code> values are sometimes not prompted during plugin enable, causing <code>${user_config.cf_api_token}</code> substitution to fail. The feature is documented and officially supported, but has open bugs.</p>
+    <p><strong>Impact:</strong> The env var injection path (<code>CLOUDFLARE_API_TOKEN=... claude</code>) must be prominently documented as an alternative, not just a power-user option. The pre-flight check catches the missing token regardless of how it was supposed to arrive.</p>
+    <p><strong>Reversibility:</strong> n/a &mdash; external platform bug, mitigated by documentation.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-design">Design Decision</span>
+    Include Cloudflare bindings remote MCP server in <code>.mcp.json</code>
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> The spec includes both a local stdio server (<code>fling</code>) and a remote HTTP server (<code>cloudflare-bindings</code> at <code>bindings.mcp.cloudflare.com</code>). The question was whether to defer the remote server.</p>
+    <p><strong>Decision:</strong> Include both. Research confirmed that mixing stdio + HTTP servers in one <code>.mcp.json</code> is supported and used by Cloudflare's own official plugin. The bindings server provides read-only access to workers list, KV/D1/R2 resources &mdash; complementary to fling's write operations.</p>
+    <p><strong>Impact:</strong> Users get both deploy tools and resource inspection out of the box. The bindings server uses OAuth (browser-based) which may not work in headless/CI &mdash; but it's optional and doesn't block the core deploy flow.</p>
+    <p><strong>Reversibility:</strong> easy &mdash; remove the entry from <code>.mcp.json</code>.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-tradeoff">Tradeoff</span>
+    <s>Python 3 + script path over <code>uvx</code> for V3 MVP</s> &mdash; SUPERSEDED
+  </summary>
+  <div class="entry-body">
+    <p><em>Superseded by next entry. Originally chose <code>python3</code> + manual <code>pip install</code> to avoid PyPI publishing. Revised after feedback.</em></p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-design">Design Decision</span>
+    Use <code>uv run</code> with PEP 723 inline script metadata for dependency management
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> Revised from previous tradeoff (python3 + manual pip install). <code>uv</code> is the standard Python tool runner and is increasingly ubiquitous in the MCP ecosystem.</p>
+    <p><strong>Decision:</strong> <code>server.py</code> declares dependencies via PEP 723 inline metadata (<code># /// script</code> block). The <code>.mcp.json</code> uses <code>"command": "uv", "args": ["run", "server.py"]</code>. <code>uv run</code> reads the metadata, installs deps into an isolated cache, and runs the script. Zero manual setup. A <code>pyproject.toml</code> is still shipped for users who prefer <code>pip install .</code> or <code>uvx --from</code>.</p>
+    <p><strong>Impact:</strong> <code>uv</code> becomes a prerequisite instead of <code>pip install mcp pydantic</code>. The pre-flight check in SKILL.md should verify <code>uv</code> is available. Fallback path: users can change <code>.mcp.json</code> command to <code>python3</code> if they prefer global pip install.</p>
+    <p><strong>Reversibility:</strong> easy &mdash; change <code>"command"</code> in <code>.mcp.json</code> from <code>"uv"</code> to <code>"python3"</code> and remove <code>"run"</code> from args.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-spec-gap">Spec Gap</span>
+    Spec doesn't address <code>tail_worker</code> streaming behavior
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> The spec says <code>tail_worker</code> "streams log lines as they arrive (MCP notification pattern)" and "starts tail in background, returns immediately." These are contradictory &mdash; either it streams or it returns immediately.</p>
+    <p><strong>Decision:</strong> Implementing as: start tail subprocess, collect output for ~10 seconds, then return captured lines as a batch. This gives the LLM useful log data without blocking indefinitely. The MCP notification pattern would require MCP server-sent events, which adds significant complexity.</p>
+    <p><strong>Impact:</strong> Tail results are a snapshot, not a live stream. Users expecting real-time tailing would need to call the tool multiple times.</p>
+    <p><strong>Reversibility:</strong> moderate &mdash; switching to true streaming would require MCP notification support and a different return pattern.</p>
+  </div>
+</details>
+
+<details>
+  <summary>
+    <span class="badge badge-note">Note</span>
+    Version gates table removed from SKILL.md
+  </summary>
+  <div class="entry-body">
+    <p><strong>Context:</strong> V2 SKILL.md includes a version gates table (4.45.0 for auto-provisioning, 4.20.0 for run_worker_first array, etc.) and pre-flight wrangler version detection.</p>
+    <p><strong>Decision:</strong> Per spec, wrangler version detection and feature gating move to MCP server internal logic. The SKILL.md pre-flight simplifies to a single Python/token check. The MCP server can check wrangler version when needed and adjust its behavior accordingly.</p>
+    <p><strong>Impact:</strong> Saves ~15 lines in SKILL.md body. Version-gated behavior is now the server's responsibility, not the skill's.</p>
+    <p><strong>Reversibility:</strong> easy &mdash; add the table back to SKILL.md if needed.</p>
+  </div>
+</details>
+
+</body>
+</html>

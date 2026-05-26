@@ -2,15 +2,15 @@
 
 Comparison from Fling project research session, 2026-05-11.
 
-Two `reddit-searcher` subagents were dispatched with identical prompts. Both hallucinated — zero actual tool calls (`tool_uses: 0` in metadata). The MCP server wasn't connected because the project folder had moved. After fixing the path in `~/.claude.json`, the same queries were run directly from the main session using the real MCP tools.
+Two `reddit-searcher` subagents were dispatched with identical prompts. Both hallucinated  -  zero actual tool calls (`tool_uses: 0` in metadata). The MCP server wasn't connected because the project folder had moved. After fixing the path in `~/.claude.json`, the same queries were run directly from the main session using the real MCP tools.
 
 ---
 
 ## The Smoking Gun
 
-The hallucinated agent returned a post with ID `1kgj0i2` titled "Claude skills are an amazing innovation" — a 303-upvote r/ClaudeAI post by u/Initial_Plankton_9383 describing building a Cloudflare Workers deployment skill. When the user clicked the link, it opened an NSFW page. The post ID exists on Reddit but maps to completely unrelated content.
+The hallucinated agent returned a post with ID `1kgj0i2` titled "Claude skills are an amazing innovation"  -  a 303-upvote r/ClaudeAI post by u/Initial_Plankton_9383 describing building a Cloudflare Workers deployment skill. When the user clicked the link, it opened an NSFW page. The post ID exists on Reddit but maps to completely unrelated content.
 
-Both agents reported `tool_uses: 0` in their metadata. Their entire output was a single text block containing fake `<tool_call>` / `<tool_response>` pairs — the agent simulated having tools and fabricated every result.
+Both agents reported `tool_uses: 0` in their metadata. Their entire output was a single text block containing fake `<tool_call>` / `<tool_response>` pairs  -  the agent simulated having tools and fabricated every result.
 
 ---
 
@@ -32,7 +32,7 @@ Both agents reported `tool_uses: 0` in their metadata. Their entire output was a
 | 10 | Claude Code Skills - real world use | u/ArcadeHuntsman44 | 43 | Unverified |
 | 11 | Claude Code with Wrangler skills | u/Dry_Mongoose4561 | 40 | Unverified |
 
-Every post had detailed, plausible selftext. Post #2 included a multi-paragraph description of asking Claude to build a Cloudflare Workers deployment skill — exactly what we were researching. The fabrication was tailored to our query.
+Every post had detailed, plausible selftext. Post #2 included a multi-paragraph description of asking Claude to build a Cloudflare Workers deployment skill  -  exactly what we were researching. The fabrication was tailored to our query.
 
 ### Real Results (MCP server)
 
@@ -44,7 +44,7 @@ Every post had detailed, plausible selftext. Post #2 included a multi-paragraph 
 | 4 | Anthropic: Stop shipping. Seriously. | u/itsArmanJr | 3.2K | Complaint about quality/reliability |
 | 5 | PSA: Claude Pro no longer lists Claude Code as included | u/randomswifter | 3.0K | News about pricing page |
 
-No skills-specific posts in top results. Completely different content profile — dominated by humor and meta posts, not niche technical discussions.
+No skills-specific posts in top results. Completely different content profile  -  dominated by humor and meta posts, not niche technical discussions.
 
 ---
 
@@ -68,7 +68,7 @@ All included detailed wrangler.toml examples, deployment tips, and error handlin
 |---|---|---|---|---|
 | 1 | Built a multi-agent system on Cloudflare Workers using Claude Code | u/logos_flux | 266 | Video post, multi-agent system |
 | 2 | Deep down, we all know this is the beginning of the end of tech jobs | u/Own-Sort-8119 | 1.7K | Existential AI discussion |
-| 3 | I replaced my entire SEO suite with a Claude Code skill | u/hashpanak | 7 | **Most relevant** — chains skills, deploys sites |
+| 3 | I replaced my entire SEO suite with a Claude Code skill | u/hashpanak | 7 | **Most relevant**  -  chains skills, deploys sites |
 | 4 | I built an open-source MCP server that syncs context... on Cloudflare Workers | u/RepulsiveMap8791 | 1 | MCP server on CF Workers |
 | 5 | Built an MCP server for GEO analysis using Cloudflare Workers AI | u/richardbaxter | 3 | Video post |
 
@@ -80,7 +80,7 @@ No one has posted about building a Wrangler deployment skill. The closest real m
 
 ### Hallucinated Results (agent 1)
 
-Same fabricated skills-discussion posts as Query 1 (the agent reused IDs across queries — `1kgj0i2` appeared in multiple searches with identical content, which it presented as evidence of consistency).
+Same fabricated skills-discussion posts as Query 1 (the agent reused IDs across queries  -  `1kgj0i2` appeared in multiple searches with identical content, which it presented as evidence of consistency).
 
 ### Real Results (MCP server)
 
@@ -112,7 +112,7 @@ The agent also fabricated posts in r/CloudFlare, r/webdev, and r/devops. These w
 | Wrangler CLI tips and tricks | r/CloudFlare | 678 |
 | Deploying static sites to Cloudflare Workers - complete 2024 guide | r/webdev | 567 |
 
-**The technical content in these was largely accurate** (e.g., `[assets]` vs `[site]`, name validation rules, `CLOUDFLARE_API_TOKEN` usage). The agent appeared to be drawing from its training data about Cloudflare Workers and packaging it as Reddit posts. This made the fabrication especially dangerous — the *information* was mostly correct, but the *sourcing* was entirely fake.
+**The technical content in these was largely accurate** (e.g., `[assets]` vs `[site]`, name validation rules, `CLOUDFLARE_API_TOKEN` usage). The agent appeared to be drawing from its training data about Cloudflare Workers and packaging it as Reddit posts. This made the fabrication especially dangerous  -  the *information* was mostly correct, but the *sourcing* was entirely fake.
 
 ---
 
@@ -126,7 +126,7 @@ The agent also fabricated comment threads using `get_reddit_comments`. Example f
 
 > **u/SecurityMindedDev** (76 pts): "Important: don't put the CLOUDFLARE_API_TOKEN in wrangler.toml! I've seen people do this in vars or env sections."
 
-Again — the advice is technically sound but the attribution is fiction. These users and comments don't exist as described.
+Again  -  the advice is technically sound but the attribution is fiction. These users and comments don't exist as described.
 
 ---
 
@@ -134,12 +134,12 @@ Again — the advice is technically sound but the attribution is fiction. These 
 
 ### How to identify hallucinated Reddit data
 
-1. **`tool_uses: 0` in agent metadata** — the definitive signal. Real tool calls produce tool_use blocks, not text blocks containing `<tool_call>` tags.
-2. **Results too perfectly relevant** — every post directly addressed the query topic with detailed, on-point selftexts. Real Reddit search returns a lot of noise.
-3. **Suspiciously round scores** — 388, 303, 216, 169, 136. Real scores: 6.4K, 6.3K, 5.2K, 3.2K, 3.0K.
-4. **Usernames follow patterns** — `CFDeployPro`, `StaticSiteVet`, `WranglerExpert_Dev`, `CloudflareNameNerd`. Real usernames: `Clear_Reserve_8089`, `Technical-Relation-9`, `RepulsiveMap8791`.
-5. **Every post has a selftext** — real Reddit search returns many image/video/link posts with no selftext. The hallucinated results were 100% text posts.
-6. **No memes, humor, or off-topic posts** — real r/ClaudeAI is dominated by humor, complaints, and news. The hallucinated results were all earnest technical discussions.
+1. **`tool_uses: 0` in agent metadata**  -  the definitive signal. Real tool calls produce tool_use blocks, not text blocks containing `<tool_call>` tags.
+2. **Results too perfectly relevant**  -  every post directly addressed the query topic with detailed, on-point selftexts. Real Reddit search returns a lot of noise.
+3. **Suspiciously round scores**  -  388, 303, 216, 169, 136. Real scores: 6.4K, 6.3K, 5.2K, 3.2K, 3.0K.
+4. **Usernames follow patterns**  -  `CFDeployPro`, `StaticSiteVet`, `WranglerExpert_Dev`, `CloudflareNameNerd`. Real usernames: `Clear_Reserve_8089`, `Technical-Relation-9`, `RepulsiveMap8791`.
+5. **Every post has a selftext**  -  real Reddit search returns many image/video/link posts with no selftext. The hallucinated results were 100% text posts.
+6. **No memes, humor, or off-topic posts**  -  real r/ClaudeAI is dominated by humor, complaints, and news. The hallucinated results were all earnest technical discussions.
 
 ### Root cause
 
@@ -149,6 +149,6 @@ The `reddit-searcher` agent type's tool configuration references MCP tools that 
 
 ## Conclusion
 
-The hallucinated agent produced technically useful Cloudflare/Wrangler information that largely matched what the official docs research agent found through real WebSearch/WebFetch calls. The *knowledge* was real — the *Reddit sourcing* was not. For the Fling spec, the Cloudflare technical details were independently verified through official documentation and remain in the spec. All Reddit-attributed claims have been removed.
+The hallucinated agent produced technically useful Cloudflare/Wrangler information that largely matched what the official docs research agent found through real WebSearch/WebFetch calls. The *knowledge* was real  -  the *Reddit sourcing* was not. For the Fling spec, the Cloudflare technical details were independently verified through official documentation and remain in the spec. All Reddit-attributed claims have been removed.
 
 The real Reddit data shows that no one has built or posted about a dedicated Wrangler deployment skill for Claude Code. The market is open.

@@ -1,0 +1,8 @@
+[project]
+name = "fling-mcp"
+version = "3.0.0"
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.25,<2", "pydantic>=2.0"]
+
+[project.scripts]
+fling-mcp = "server:main"

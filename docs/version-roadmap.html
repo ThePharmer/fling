@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fling Version Roadmap</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232733;
+    --border: #2e3345;
+    --text: #e1e4ed;
+    --text-dim: #8b90a0;
+    --accent: #f97316;
+    --green: #22c55e;
+    --green-bg: rgba(34,197,94,0.12);
+    --yellow: #eab308;
+    --yellow-bg: rgba(234,179,8,0.12);
+    --blue: #3b82f6;
+    --blue-bg: rgba(59,130,246,0.12);
+    --red: #ef4444;
+    --red-bg: rgba(239,68,68,0.08);
+    --purple: #a855f7;
+    --purple-bg: rgba(168,85,247,0.12);
+    --cyan: #06b6d4;
+    --cyan-bg: rgba(6,182,212,0.12);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 2rem;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), #fb923c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.15rem;
+  }
+  .subtitle { color: var(--text-dim); font-size: 0.9rem; margin-bottom: 0.5rem; }
+
+  /* Architecture direction banner */
+  .arch-banner {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 10px 10px 0;
+    padding: 1rem 1.25rem;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .arch-step {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+  }
+  .arch-step .label {
+    font-weight: 700;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+  }
+  .arch-step.now .label { background: var(--green-bg); color: var(--green); }
+  .arch-step.later .label { background: var(--yellow-bg); color: var(--yellow); }
+  .arch-step.future .label { background: var(--purple-bg); color: var(--purple); }
+  .arch-arrow { color: var(--text-dim); font-size: 1.2rem; }
+
+  /* Version history timeline */
+  .timeline {
+    display: flex;
+    gap: 0;
+    margin-bottom: 2.5rem;
+    overflow-x: auto;
+  }
+  .timeline-item {
+    flex: 1;
+    min-width: 160px;
+    position: relative;
+    padding: 1rem 1rem 1rem 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .timeline-item:first-child { border-radius: 10px 0 0 10px; }
+  .timeline-item:last-child { border-radius: 0 10px 10px 0; }
+  .timeline-item + .timeline-item { border-left: none; }
+  .timeline-item .ver {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .timeline-item .ver.dimmed { color: var(--text-dim); }
+  .timeline-item .ver.active { color: var(--green); }
+  .timeline-item .theme { font-size: 0.82rem; color: var(--text-dim); margin-top: 0.1rem; }
+  .timeline-item .status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 0.35rem;
+    vertical-align: middle;
+  }
+  .status-dot.shipped { background: var(--green); }
+  .status-dot.superseded { background: var(--text-dim); }
+  .status-dot.impl { background: var(--yellow); }
+  .timeline-item .status-text { font-size: 0.75rem; color: var(--text-dim); }
+
+  /* Version sections */
+  .version-section {
+    margin-bottom: 2rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .version-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    background: var(--surface);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  .version-header:hover { background: var(--surface2); }
+  .version-header h2 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .version-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.15rem 0.55rem;
+    border-radius: 5px;
+  }
+  .tag-polish { background: var(--green-bg); color: var(--green); }
+  .tag-pivot { background: var(--yellow-bg); color: var(--yellow); }
+  .tag-thin { background: var(--blue-bg); color: var(--blue); }
+  .tag-standalone { background: var(--purple-bg); color: var(--purple); }
+  .version-theme {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    font-weight: 400;
+  }
+  .chevron {
+    width: 20px; height: 20px;
+    transition: transform 0.2s;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+  .version-section.open .chevron { transform: rotate(180deg); }
+  .version-body {
+    display: none;
+    padding: 0;
+  }
+  .version-section.open .version-body { display: block; }
+
+  /* Milestone cards within version */
+  .milestone {
+    padding: 1rem 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+  .milestone-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .milestone-ver {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.1rem 0.45rem;
+    border-radius: 4px;
+    background: var(--surface2);
+    color: var(--text-dim);
+  }
+  .milestone p {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-bottom: 0.6rem;
+  }
+  .milestone p strong { color: var(--text); }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  th {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    background: var(--surface2);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 0.45rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  td code, .code {
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.8rem;
+    background: var(--surface2);
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+  }
+
+  /* Effort badges */
+  .effort {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .effort-low { background: var(--green-bg); color: var(--green); }
+  .effort-med { background: var(--yellow-bg); color: var(--yellow); }
+  .effort-high { background: var(--red-bg); color: var(--red); }
+
+  /* Location badges */
+  .loc {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .loc-mcp { background: var(--cyan-bg); color: var(--cyan); }
+  .loc-skill { background: var(--purple-bg); color: var(--purple); }
+  .loc-both { background: var(--yellow-bg); color: var(--yellow); }
+
+  /* Code blocks */
+  .code-block {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    overflow-x: auto;
+    margin: 0.5rem 0;
+    color: var(--text-dim);
+  }
+  .code-block .key { color: var(--cyan); }
+  .code-block .str { color: var(--green); }
+  .code-block .type { color: var(--yellow); }
+  .code-block .comment { color: #555; }
+
+  /* Callout boxes */
+  .callout {
+    background: var(--surface);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+  .callout strong { color: var(--text); }
+  .callout.info { border-left-color: var(--blue); }
+  .callout.warn { border-left-color: var(--yellow); }
+
+  /* Priority shift section */
+  .shift-table td:nth-child(1) { text-align: center; color: var(--text-dim); }
+  .shift-table td:nth-child(3) { font-weight: 600; }
+  .shift-new { color: var(--green) !important; }
+  .shift-same { color: var(--text-dim) !important; }
+  .shift-moved { color: var(--yellow) !important; }
+  .shift-up { color: var(--green) !important; }
+
+  /* Open questions */
+  .questions {
+    list-style: none;
+    counter-reset: q;
+  }
+  .questions li {
+    counter-increment: q;
+    padding: 0.75rem 1rem 0.75rem 3rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.4rem;
+    font-size: 0.88rem;
+    position: relative;
+  }
+  .questions li::before {
+    content: counter(q);
+    position: absolute;
+    left: 1rem;
+    top: 0.75rem;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--surface2);
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .questions li strong { color: var(--text); }
+  .questions li span { color: var(--text-dim); }
+
+  /* Footer */
+  footer {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+
+<h1>Fling Version Roadmap</h1>
+<p class="subtitle">Last updated: 2026-05-26</p>
+
+<div class="arch-banner">
+  <div class="arch-step now">
+    <span class="label">Now</span>
+    <span>Thick skill + thin MCP</span>
+  </div>
+  <span class="arch-arrow">&rarr;</span>
+  <div class="arch-step later">
+    <span class="label">Later</span>
+    <span>Thin skill + smart MCP</span>
+  </div>
+  <span class="arch-arrow">&rarr;</span>
+  <div class="arch-step future">
+    <span class="label">Eventually</span>
+    <span>MCP standalone</span>
+  </div>
+</div>
+
+<!-- Timeline -->
+<div class="timeline">
+  <div class="timeline-item">
+    <div class="ver dimmed">V1</div>
+    <div class="theme">Artifact &rarr; live URL</div>
+    <div style="margin-top:0.35rem"><span class="status-dot superseded"></span><span class="status-text">Superseded &middot; May 11</span></div>
+  </div>
+  <div class="timeline-item">
+    <div class="ver dimmed">V2</div>
+    <div class="theme">Bindings, lifecycle, detection</div>
+    <div style="margin-top:0.35rem"><span class="status-dot impl"></span><span class="status-text">Implemented &middot; May 11</span></div>
+  </div>
+  <div class="timeline-item">
+    <div class="ver active">V3</div>
+    <div class="theme">MCP credential isolation</div>
+    <div style="margin-top:0.35rem"><span class="status-dot shipped"></span><span class="status-text">Shipped &middot; May 19</span></div>
+  </div>
+</div>
+
+<!-- ===== V3.x ===== -->
+<div class="version-section open" id="v3x">
+  <div class="version-header" onclick="toggle('v3x')">
+    <h2><span class="version-tag tag-polish">Polish</span> V3.x  -  Polish the Foundation</h2>
+    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  </div>
+  <div class="version-body">
+    <div class="milestone">
+      <p>Make the existing 6 MCP tools production-grade before adding new ones. No structural changes  -  skill stays thick, MCP stays thin. <strong>All quick wins.</strong></p>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">3.1</span> Flag Pass-through</div>
+      <p>Add missing flags to existing MCP tools. Pure server changes, no skill mods.</p>
+      <table>
+        <thead><tr><th>#</th><th>Change</th><th>Tool(s)</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Add <code>env</code> parameter</td><td>All 6 tools</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>2</td><td>Add <code>config</code> parameter</td><td>All 6 tools</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>3</td><td>Add <code>dry_run</code> parameter</td><td>deploy_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>4</td><td>Add <code>name</code> parameter</td><td>rollback, tail</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>5</td><td>Add <code>message</code> parameter</td><td>rollback, preview</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>6</td><td>Add <code>keep_vars</code> parameter</td><td>deploy_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>7</td><td>Add <code>secrets_file</code> parameter</td><td>deploy, preview</td><td><span class="effort effort-low">Low</span></td></tr>
+        </tbody>
+      </table>
+      <div class="callout warn" style="margin-top:0.75rem">
+        <strong>Why --env now despite V2 deferral:</strong> Auto-provisioning still doesn't support env blocks (GH #11167). But users with existing multi-environment configs can't use Fling at all. Pass-through costs nothing and unblocks them.
+      </div>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">3.2</span> Tail & Dev Quality of Life</div>
+      <table>
+        <thead><tr><th>Change</th><th>Tool</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td>Add <code>sampling_rate</code></td><td>tail_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Add <code>ip_filter</code>, <code>header_filter</code></td><td>tail_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Add <code>version_id</code> filter</td><td>tail_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Add <code>persist_to</code></td><td>dev_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Add <code>test_scheduled</code></td><td>dev_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Add <code>log_level</code></td><td>dev_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Configurable tail duration (default 10s)</td><td>tail_worker</td><td><span class="effort effort-low">Low</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">3.3</span> Custom Domains & Routes</div>
+      <table>
+        <thead><tr><th>Change</th><th>Location</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td>Detect existing routes/custom_domains in config</td><td><span class="loc loc-skill">Skill</span></td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Display actual domain in confirmation prompt</td><td><span class="loc loc-skill">Skill</span></td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Add <code>routes</code> and <code>domain</code> params to deploy</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Scaffold routes config for new projects</td><td><span class="loc loc-skill">Skill</span></td><td><span class="effort effort-med">Medium</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">3.4</span> Formal Closure</div>
+      <p>Update V2 spec status to "Superseded by V3." Check off V3 plan items. Tag release.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== V4 ===== -->
+<div class="version-section" id="v4">
+  <div class="version-header" onclick="toggle('v4')">
+    <h2><span class="version-tag tag-pivot">Pivot</span> V4  -  The Smart Server</h2>
+    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  </div>
+  <div class="version-body">
+    <div class="milestone">
+      <p>Start moving intelligence into the MCP server. The skill begins to thin out. MCP server gains analysis and resource management tools. Skill delegates detection to MCP but retains fallback logic.</p>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">4.0</span> Project Analysis Tool <span style="font-size:0.75rem;color:var(--accent);font-weight:400;margin-left:0.5rem">foundational</span></div>
+      <p>The single most important V4 change. Everything else builds on this.</p>
+      <div class="code-block">
+<span class="key">analyze_project</span>(<span class="str">path</span>) &rarr; {
+  <span class="key">deploy_type</span>: <span class="str">"static"</span> | <span class="str">"worker"</span> | <span class="str">"spa"</span> | <span class="str">"fullstack"</span>,
+  <span class="key">entry_point</span>: <span class="str">"src/index.ts"</span>,
+  <span class="key">framework</span>: <span class="str">"next"</span> | <span class="str">"astro"</span> | <span class="type">null</span>,
+  <span class="key">bindings</span>: [{ <span class="key">type</span>: <span class="str">"D1"</span>, <span class="key">name</span>: <span class="str">"DB"</span>, <span class="key">confidence</span>: <span class="str">"high"</span> }],
+  <span class="key">secrets</span>: [<span class="str">"API_KEY"</span>, <span class="str">"AUTH_TOKEN"</span>],
+  <span class="key">cron</span>: <span class="str">"*/5 * * * *"</span> | <span class="type">null</span>,
+  <span class="key">existing_config</span>: { ... } | <span class="type">null</span>,
+  <span class="key">warnings</span>: [<span class="str">"AI binding detected - 10K neurons/day free tier"</span>]
+}</div>
+      <div class="callout info">
+        <strong>Why this matters:</strong> Once detection lives in the MCP server, it's testable, portable, and consistent across clients. Non-Claude-Code clients can use it too.
+      </div>
+      <div class="callout" style="margin-top:0.5rem">
+        <strong>File access:</strong> Server reads project files directly via Python (canonical MCP pattern  -  the official <a href="https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem" style="color:var(--accent)">filesystem server</a> does exactly this). Access restricted to project directory via CLI args or MCP Roots protocol.
+      </div>
+      <div class="callout warn" style="margin-top:0.5rem">
+        <strong>Hard cutover:</strong> Skill's grep-based detection is removed entirely at V4.0. No fallback. Old detection logic stays in git as reference. <strong>Cutover gate:</strong> tests pass + every detection case covered + one successful e2e run.
+      </div>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">4.1</span> Config Generation Tool</div>
+      <div class="code-block">
+<span class="key">generate_config</span>(<span class="str">name</span>, <span class="str">deploy_type</span>, <span class="str">bindings</span>, ...) &rarr; <span class="type">wrangler.jsonc content</span></div>
+      <p>Moves scaffolding from skill templates into the MCP server.</p>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">4.2</span> Gradual Rollouts</div>
+      <table>
+        <thead><tr><th>Change</th><th>Location</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td><code>deploy_version</code> tool (traffic splitting)</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td><code>list_versions</code> tool</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td><code>promote</code> subcommand routing</td><td><span class="loc loc-skill">Skill</span></td><td><span class="effort effort-low">Low</span></td></tr>
+        </tbody>
+      </table>
+      <p>Completes: upload &rarr; split traffic &rarr; promote to 100%</p>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">4.3</span> Resource Management</div>
+      <table>
+        <thead><tr><th>Tool</th><th>Wraps</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td><code>create_d1_database</code></td><td>wrangler d1 create</td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td><code>list_d1_databases</code></td><td>wrangler d1 list</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td><code>execute_d1_query</code></td><td>wrangler d1 execute</td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td><code>create_kv_namespace</code></td><td>wrangler kv namespace create</td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td><code>list_kv_namespaces</code></td><td>wrangler kv namespace list</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td><code>create_r2_bucket</code></td><td>wrangler r2 bucket create</td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td><code>list_r2_buckets</code></td><td>wrangler r2 bucket list</td><td><span class="effort effort-low">Low</span></td></tr>
+        </tbody>
+      </table>
+      <p>Closes the detect-but-can't-provision gap.</p>
+      <div class="callout info" style="margin-top:0.5rem">
+        <strong>Auto-create with confirmation:</strong> During deploy, if a binding references a resource that doesn't exist, offer to create it. User confirms each resource individually.
+      </div>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">4.4</span> Additional Binding Detection</div>
+      <p>Extend <code>analyze_project</code>:</p>
+      <table>
+        <thead><tr><th>Binding</th><th>Detection Signal</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td>Durable Objects</td><td>extends DurableObject, DurableObjectState</td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td>Service Bindings</td><td>env.X.fetch(), WorkerEntrypoint</td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td>Queues</td><td>env.X.send(), queue() handler</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Workflows</td><td>WorkflowEntrypoint, step.do()</td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Email</td><td>email() handler</td><td><span class="effort effort-low">Low</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== V5 ===== -->
+<div class="version-section" id="v5">
+  <div class="version-header" onclick="toggle('v5')">
+    <h2><span class="version-tag tag-thin">Thin Skill</span> V5  -  Thin Skill, Smart Server</h2>
+    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  </div>
+  <div class="version-body">
+    <div class="milestone">
+      <p>The MCP server handles most logic. The skill shrinks to <strong>~50 lines</strong>: trigger phrases, subcommand routing, and a thin confirmation wrapper.</p>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">5.0</span> Orchestration Tool</div>
+      <div class="code-block">
+<span class="key">fling</span>(<span class="str">target</span>, <span class="str">options</span>) &rarr; {
+  <span class="key">analysis</span>: { ... },
+  <span class="key">proposed_config</span>: <span class="str">"..."</span>,
+  <span class="key">warnings</span>: [...],
+  <span class="key">confirmation_prompt</span>: <span class="str">"Fling to my-app.workers.dev?"</span>
+}</div>
+      <p>Skill just displays the result and asks for confirmation, then calls <code>deploy_worker</code>.</p>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">5.1</span> Pages Support</div>
+      <table>
+        <thead><tr><th>Change</th><th>Location</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td><code>deploy_pages</code> tool</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td>Pages detection in <code>analyze_project</code></td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td><code>pages_build_output_dir</code> scaffolding</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-low">Low</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">5.2</span> Observability Expansion</div>
+      <table>
+        <thead><tr><th>Change</th><th>Location</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td><code>list_deployments</code> tool</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td><code>deployment_status</code> tool</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td>Logpush configuration in scaffolding</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td>Observability config in <code>generate_config</code></td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-low">Low</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">5.3</span> TypeScript & DX</div>
+      <table>
+        <thead><tr><th>Change</th><th>Location</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td><code>generate_types</code> tool</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-low">Low</span></td></tr>
+          <tr><td><code>nodejs_compat</code> flag detection</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td>Compatibility flags recommendations</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-med">Medium</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title"><span class="milestone-ver">5.4</span> Environments in Scaffolding</div>
+      <table>
+        <thead><tr><th>Change</th><th>Location</th><th>Effort</th></tr></thead>
+        <tbody>
+          <tr><td><code>generate_config</code> supports env blocks</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-med">Medium</span></td></tr>
+          <tr><td>Environment-aware resource provisioning</td><td><span class="loc loc-mcp">MCP</span></td><td><span class="effort effort-high">High</span></td></tr>
+          <tr><td>Skill asks "staging + production?" on first scaffold</td><td><span class="loc loc-skill">Skill</span></td><td><span class="effort effort-low">Low</span></td></tr>
+        </tbody>
+      </table>
+      <div class="callout info" style="margin-top:0.5rem">
+        <strong>Why wait until V5:</strong> Auto-provisioning still won't work with env blocks. But by V5, the MCP server can create resources explicitly (V4.3) and wire them into env-specific config.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== V5.5 ===== -->
+<div class="version-section" id="v55">
+  <div class="version-header" onclick="toggle('v55')">
+    <h2><span class="version-tag" style="background:var(--cyan-bg);color:var(--cyan)">Security</span> V5.5  -  Optional HTTP Streamable Transport</h2>
+    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  </div>
+  <div class="version-body">
+    <div class="milestone">
+      <p>Give security-conscious users <strong>real credential isolation</strong> by running the MCP server as a separate process. Stdio remains the default  -  HTTP Streamable is opt-in.</p>
+      <div class="callout warn" style="margin-bottom:0.75rem">
+        <strong>Why this matters:</strong> Stdio transport means the MCP server runs as the same Unix user as Claude Code. The API token is accessible via <code>/proc/&lt;PID&gt;/environ</code>. HTTP Streamable running as a different user provides true process-level isolation. See <code>docs/threat-model.md</code>.
+      </div>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title">Implementation</div>
+      <table>
+        <thead><tr><th>Change</th><th>Effort</th><th class="notes">Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Add <code>--transport http --port &lt;port&gt;</code> flag</td><td><span class="effort effort-med">Medium</span></td><td class="notes">FastMCP already supports both transports</td></tr>
+          <tr><td>Document local HTTP setup (different user)</td><td><span class="effort effort-low">Low</span></td><td class="notes"><code>sudo -u fling-svc fling-mcp --transport http --port 9473</code></td></tr>
+          <tr><td>Document .mcp.json config for HTTP mode</td><td><span class="effort effort-low">Low</span></td><td class="notes"><code>{ "type": "http", "url": "http://localhost:9473/mcp" }</code></td></tr>
+          <tr><td>Document container-based setup (Docker)</td><td><span class="effort effort-low">Low</span></td><td class="notes">Mount project dir read-only, inject token via env</td></tr>
+          <tr><td>Project file access in HTTP mode</td><td><span class="effort effort-med">Medium</span></td><td class="notes">Server reads from <code>--project-dir</code> arg; client passes path per-call</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="milestone">
+      <div class="milestone-title">User's Security/Convenience Tradeoff</div>
+      <table>
+        <thead><tr><th>Mode</th><th>Config</th><th>Security</th><th>Setup</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Stdio</strong> <span class="effort effort-low" style="font-size:0.65rem">Default</span></td>
+            <td style="font-family:monospace;font-size:0.78rem">"command": "uv", "args": [...]</td>
+            <td style="font-size:0.82rem">Token hidden from happy path; same-user <code>/proc</code> exposure</td>
+            <td><span class="effort effort-low">Zero</span></td>
+          </tr>
+          <tr>
+            <td><strong>Local HTTP</strong></td>
+            <td style="font-family:monospace;font-size:0.78rem">"type": "http", "url": "http://localhost:9473/mcp"</td>
+            <td style="font-size:0.82rem;color:var(--green)">True process isolation; token not accessible by LLM</td>
+            <td><span class="effort effort-med">Medium</span></td>
+          </tr>
+          <tr>
+            <td><strong>Container</strong></td>
+            <td style="font-family:monospace;font-size:0.78rem">"type": "http", "url": "http://localhost:9473/mcp"</td>
+            <td style="font-size:0.82rem;color:var(--green)">Full isolation; project files mounted read-only</td>
+            <td><span class="effort effort-med">Medium</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== V6+ ===== -->
+<div class="version-section" id="v6">
+  <div class="version-header" onclick="toggle('v6')">
+    <h2><span class="version-tag tag-standalone">Standalone</span> V6+  -  MCP Standalone</h2>
+    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  </div>
+  <div class="version-body">
+    <div class="milestone">
+      <p>The MCP server works without any skill. Any MCP client can "fling." Supports both stdio and HTTP Streamable.</p>
+      <table>
+        <thead><tr><th>Feature</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>MCP Prompts for guided flows</td><td>Replace skill's workflow orchestration</td></tr>
+          <tr><td>Self-contained tool descriptions</td><td>LLMs discover workflow from tool docs</td></tr>
+          <tr><td>Skill becomes optional shortcut</td><td>"fling this" trigger for Claude Code users</td></tr>
+          <tr><td>Registry publication</td><td>npm/PyPI, MCP registry listing</td></tr>
+          <tr><td>CI/CD mode</td><td>Headless deployment, no interactive confirmation</td></tr>
+          <tr><td>Containers, Workflows, Pipelines</td><td>Add as adoption grows</td></tr>
+          <tr><td>Client-brokered filesystem access</td><td>Adopt SEP-1708 when spec lands</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Priority Shift ===== -->
+<div class="version-section open" id="priorities">
+  <div class="version-header" onclick="toggle('priorities')">
+    <h2>Priority Shift</h2>
+    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  </div>
+  <div class="version-body">
+    <div class="milestone">
+      <p>Original priorities were based on user impact alone. With the architecture direction factored in:</p>
+      <table class="shift-table">
+        <thead><tr><th>Was</th><th>Feature</th><th>Now</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>#1</td><td><code>--env</code> on all tools</td><td class="shift-same">Still #1 (V3.1)</td><td>Quick win, unblocks multi-env users</td></tr>
+          <tr><td>#2</td><td><code>--config</code> on all tools</td><td class="shift-same">Still #2 (V3.1)</td><td>Quick win, same rationale</td></tr>
+          <tr><td>#3</td><td><code>--dry-run</code> on deploy</td><td class="shift-same">Still #3 (V3.1)</td><td>Quick win</td></tr>
+          <tr><td>#10</td><td>Custom domains/routes</td><td class="shift-up">Promoted &rarr; V3.3</td><td>Low effort, high visibility</td></tr>
+          <tr><td>#4</td><td>versions deploy</td><td class="shift-moved">Moved &rarr; V4.2</td><td>Bundle with gradual rollout story</td></tr>
+          <tr><td>#5</td><td>D1 create/list/execute</td><td class="shift-moved">Moved &rarr; V4.3</td><td>MCP server should own this</td></tr>
+          <tr><td>#6</td><td>KV namespace create/list</td><td class="shift-moved">Moved &rarr; V4.3</td><td>Same</td></tr>
+          <tr><td>#7</td><td>R2 bucket create/list</td><td class="shift-moved">Moved &rarr; V4.3</td><td>Same</td></tr>
+          <tr><td>#8</td><td>Durable Objects detection</td><td class="shift-moved">Moved &rarr; V4.4</td><td>Extend analyze_project</td></tr>
+          <tr><td>#9</td><td>wrangler types</td><td class="shift-moved">Moved &rarr; V5.3</td><td>Nice-to-have</td></tr>
+          <tr><td class="shift-new">NEW</td><td><code>analyze_project</code> tool</td><td class="shift-new">V4.0  -  top V4 priority</td><td>Foundational for architecture migration</td></tr>
+          <tr><td class="shift-new">NEW</td><td><code>generate_config</code> tool</td><td class="shift-new">V4.1</td><td>Second foundational piece</td></tr>
+        </tbody>
+      </table>
+      <div class="callout" style="margin-top:0.75rem">
+        <strong>V3.x = all quick wins.</strong> Flag pass-throughs and skill improvements. No architectural changes. Ship fast.<br>
+        <strong>V4 = the architectural pivot.</strong> <code>analyze_project</code> is the single most important new tool.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Resolved Decisions ===== -->
+<div class="version-section open" id="decisions">
+  <div class="version-header" onclick="toggle('decisions')">
+    <h2>Resolved Decisions</h2>
+    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  </div>
+  <div class="version-body">
+    <div class="milestone">
+      <p style="margin-bottom:1rem">Decided 2026-05-26. These were open questions that blocked V4 planning.</p>
+      <table>
+        <thead><tr><th style="width:30%">Question</th><th>Decision</th><th>Rationale</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong><code>analyze_project</code> file access</strong></td>
+            <td><span class="badge" style="background:var(--green-bg);color:var(--green);padding:0.15rem 0.55rem;border-radius:999px;font-size:0.72rem;font-weight:600">Direct reading via Python</span></td>
+            <td style="font-size:0.82rem;color:var(--text-dim)">Canonical MCP pattern. Official <a href="https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem" style="color:var(--accent)">filesystem server</a> does exactly this. MCP is currently stateful (mandatory init handshake), so "stateless" is not a constraint. Restrict access via Roots or CLI args.</td>
+          </tr>
+          <tr>
+            <td><strong>Skill detection cutover</strong></td>
+            <td><span class="badge" style="background:var(--yellow-bg);color:var(--yellow);padding:0.15rem 0.55rem;border-radius:999px;font-size:0.72rem;font-weight:600">Hard cutover at V4.0</span></td>
+            <td style="font-size:0.82rem;color:var(--text-dim)">No fallback. Old skill is in git if needed. Keeping the fallback undermines the migration from untestable prompt to testable Python. <strong>Gate:</strong> tests pass + every detection case covered + one e2e run.</td>
+          </tr>
+          <tr>
+            <td><strong>Resource auto-creation</strong></td>
+            <td><span class="badge" style="background:var(--green-bg);color:var(--green);padding:0.15rem 0.55rem;border-radius:999px;font-size:0.72rem;font-weight:600">Auto-create with confirmation</span></td>
+            <td style="font-size:0.82rem;color:var(--text-dim)">During deploy, if a binding references a resource that doesn't exist, offer to create it. User confirms each resource individually.</td>
+          </tr>
+          <tr>
+            <td><strong>Skill testing</strong></td>
+            <td><span class="badge" style="background:var(--blue-bg);color:var(--blue);padding:0.15rem 0.55rem;border-radius:999px;font-size:0.72rem;font-weight:600">Wait for V4</span></td>
+            <td style="font-size:0.82rem;color:var(--text-dim)">Detection logic is moving to testable Python. Don't invest in testing a prompt that's being replaced. Test the Python implementation instead.</td>
+          </tr>
+          <tr>
+            <td><strong>Publishing strategy</strong></td>
+            <td><span class="badge" style="background:var(--purple-bg);color:var(--purple);padding:0.15rem 0.55rem;border-radius:999px;font-size:0.72rem;font-weight:600">Deferred to V5+</span></td>
+            <td style="font-size:0.82rem;color:var(--text-dim)">PyPI / npm / MCP registry  -  doesn't matter until the MCP server stands alone. Not blocking current work.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Fling Version Roadmap &middot; Generated by Claude Code &middot; 2026-05-26
+</footer>
+
+<script>
+function toggle(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "fling": {
+      "command": "uv",
+      "args": ["run", "${CLAUDE_PLUGIN_ROOT}/servers/fling-mcp/server.py"],
+      "env": {
+        "CLOUDFLARE_API_TOKEN": "${user_config.cf_api_token}"
+      }
+    },
+    "cloudflare-bindings": {
+      "type": "http",
+      "url": "https://bindings.mcp.cloudflare.com/mcp"
+    }
+  }
+}

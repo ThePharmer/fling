@@ -1,4 +1,4 @@
-# Fling V2 — Implementation Design
+# Fling V2  -  Implementation Design
 
 > Expand Fling from "artifact → live URL" to "artifact → live app with storage, AI, and lifecycle management."
 
@@ -190,11 +190,11 @@ If `$target` looks like a name (no `/` or `.`) → project name, auto-detect dir
 
 ## Detection Engine
 
-Scans the Worker entry point and imported files for binding references. All detection is on `env.*` property accesses only — not local variables, not global objects.
+Scans the Worker entry point and imported files for binding references. All detection is on `env.*` property accesses only  -  not local variables, not global objects.
 
-### Binding Detection — Tiered Confidence
+### Binding Detection  -  Tiered Confidence
 
-**HIGH CONFIDENCE — auto-add without confirmation:**
+**HIGH CONFIDENCE  -  auto-add without confirmation:**
 
 | Binding | Signal | Why unique |
 |---|---|---|
@@ -204,22 +204,22 @@ Scans the Worker entry point and imported files for binding references. All dete
 | AI | `env.X.run("@cf/...")` | `@cf/` model prefix is definitive |
 | Any | TypeScript type annotation in `Env` interface: `KVNamespace`, `D1Database`, `R2Bucket`, `Ai` | Explicit type = zero ambiguity |
 
-**MEDIUM CONFIDENCE — confirm with user:**
+**MEDIUM CONFIDENCE  -  confirm with user:**
 
 | Binding | Signal | Why ambiguous |
 |---|---|---|
 | KV | `env.X.get()`/`.put()`/`.list()` without a high-confidence co-signal | `.get()/.put()` are generic JS methods |
-| R2 | `env.X.get()`/`.put()`/`.head()` without a high-confidence co-signal | Same — could be Maps, caches |
+| R2 | `env.X.get()`/`.put()`/`.head()` without a high-confidence co-signal | Same  -  could be Maps, caches |
 | D1 | `env.X.exec()` alone (no `.prepare()` chain) | `.exec()` used by other libraries |
 
 Confirm format: "Detected possible KV binding 'CACHE'. Include in config? (y/n)"
 
-**AI always confirms regardless of confidence** — HC-2 billing warning is mandatory.
+**AI always confirms regardless of confidence**  -  HC-2 billing warning is mandatory.
 
 **For each detected binding:**
 - Use the `env` property name as binding name (e.g., `env.CACHE` → binding `"CACHE"`)
-- Validate binding name is a valid JS identifier (no hyphens — causes build failures)
-- Only one AI binding per Worker — deduplicate if multiple AI references found
+- Validate binding name is a valid JS identifier (no hyphens  -  causes build failures)
+- Only one AI binding per Worker  -  deduplicate if multiple AI references found
 - If existing wrangler config already has the binding → skip
 
 ### Secret Detection (HC-1)
@@ -266,7 +266,7 @@ Collected based on `$TIER` and detected bindings, displayed before confirmation:
 | AI binding + paid tier | "Overage: $0.011 per 1K neurons." |
 | AI binding + free tier | "When neurons exhausted, AI calls return errors." |
 | Cron + free tier | "Free tier: 10ms CPU limit per cron invocation." |
-| D1 provisioned | "D1 auto-provisioned — after deploy, run `wrangler d1 list --json` to get your database_id for migrations." |
+| D1 provisioned | "D1 auto-provisioned  -  after deploy, run `wrangler d1 list --json` to get your database_id for migrations." |
 | Deploy failure + provisioning | "Some resources may have been created. Check your Cloudflare dashboard for orphaned resources." |
 
 ---
@@ -317,7 +317,7 @@ Ask: "Fling to `<name>.$SUBDOMAIN.workers.dev`? (y/n)"
 | `[build]` block generated | Build runs automatically as part of `wrangler deploy` |
 | Vite plugin detected | Build runs automatically via plugin |
 
-`npm run build` is NOT pre-approved in `allowed-tools` — it prompts once per session.
+`npm run build` is NOT pre-approved in `allowed-tools`  -  it prompts once per session.
 
 ### Deploy
 
@@ -366,13 +366,13 @@ Target: ~100 lines. Contains all config templates merged into one file.
 }
 ```
 
-### SPA Mode — add to `assets` block
+### SPA Mode  -  add to `assets` block
 
 ```jsonc
 "not_found_handling": "single-page-application"
 ```
 
-### Full-Stack Mode — add to `assets` block
+### Full-Stack Mode  -  add to `assets` block
 
 ```jsonc
 "not_found_handling": "single-page-application",
@@ -448,7 +448,7 @@ Each is self-contained, loaded only when that subcommand is invoked.
 - If version-id provided → `wrangler rollback <version-id>`
 - If omitted → `wrangler rollback` (reverts to previous)
 - Display: "Rolled back to version `<id>`."
-- Critical warnings (always show): only code is rolled back — routes, triggers, KV/D1/R2 data, and secrets are NOT reverted. Blocked by DO migrations or deleted resources. 100 versions retained max.
+- Critical warnings (always show): only code is rolled back  -  routes, triggers, KV/D1/R2 data, and secrets are NOT reverted. Blocked by DO migrations or deleted resources. 100 versions retained max.
 
 ### subcommands-delete.md (~70 lines)
 
@@ -523,12 +523,12 @@ Key additions to the existing README:
 ## What It Detects (V2)
 
 Fling scans your Worker code and auto-configures:
-- **KV, D1, R2 bindings** — detected from env.X method calls
-- **Workers AI** — detected from env.AI.run("@cf/...") with billing warning
-- **Secrets** — detected and flagged (you set them in a separate terminal)
-- **Build steps** — framework detection, auto-build before deploy
-- **SPA routing** — single-page-application mode for React/Vue/Svelte/Angular
-- **Cron triggers** — detected from scheduled() handler
+- **KV, D1, R2 bindings**  -  detected from env.X method calls
+- **Workers AI**  -  detected from env.AI.run("@cf/...") with billing warning
+- **Secrets**  -  detected and flagged (you set them in a separate terminal)
+- **Build steps**  -  framework detection, auto-build before deploy
+- **SPA routing**  -  single-page-application mode for React/Vue/Svelte/Angular
+- **Cron triggers**  -  detected from scheduled() handler
 ```
 
 ### Security Section
@@ -580,10 +580,10 @@ instructed to set them via `wrangler secret put` in a separate terminal.
 
 | Command | Reason |
 |---|---|
-| `npm run build` | Executes arbitrary scripts — prompts once per session |
+| `npm run build` | Executes arbitrary scripts  -  prompts once per session |
 | `cat .env*`, `cat *.env` | Secret values |
 | `printenv`, `env`, `set` | Environment variables with secrets |
-| `wrangler secret put` | Interactive — value enters conversation |
+| `wrangler secret put` | Interactive  -  value enters conversation |
 | `echo $SECRET_*`, `echo $API_*` | Secret values |
 
 ---
@@ -617,10 +617,10 @@ Differences between `flingv2spec.md` and this design, based on documentation and
 | Spec Claim | Correction | Source |
 |---|---|---|
 | D1 free: 50 queries/invocation, 500MB cap | 5B rows read/month, 5GB storage | Current CF docs (May 2026) |
-| Auto-provisioning is "open beta, opt-in" | Still beta but defaults to `true` — no opt-in needed | CF docs, wrangler CLI flags |
+| Auto-provisioning is "open beta, opt-in" | Still beta but defaults to `true`  -  no opt-in needed | CF docs, wrangler CLI flags |
 | Binding detection: single signal vs multi | Tiered confidence using unique method signatures | Research: `@cloudflare/workers-types` API analysis |
 | TOML works for auto-provisioning | TOML write-back silently broken for resource IDs | GitHub workers-sdk #13632 |
-| D1 migrations work after auto-provision | Broken — `d1 migrations apply --remote` needs manual ID | GitHub workers-sdk #13632 |
+| D1 migrations work after auto-provision | Broken  -  `d1 migrations apply --remote` needs manual ID | GitHub workers-sdk #13632 |
 | No `$schema` in generated config | Current best practice includes `$schema` for IDE support | CF docs |
 | No binding name validation | Names must be valid JS identifiers (no hyphens) | CF docs, community reports |
 | No AI binding limit mentioned | One AI binding per Worker enforced by Cloudflare | CF docs |
@@ -723,7 +723,7 @@ Differences between `flingv2spec.md` and this design, based on documentation and
 
 ## Deferrals (Not V2)
 
-Unchanged from spec — V3+:
+Unchanged from spec  -  V3+:
 
 - Durable Objects, Queues, Hyperdrive, Workers for Platforms, Email Workers
 - Environment blocks (`[env.staging]`)
@@ -738,16 +738,16 @@ Unchanged from spec — V3+:
 
 Documentation and community research that informed this design:
 
-- [Cloudflare Workers Docs](https://developers.cloudflare.com/workers/) — wrangler config, bindings, static assets, cron, pricing
-- [Cloudflare Workers AI Docs](https://developers.cloudflare.com/workers-ai/) — binding config, neuron pricing, model names
+- [Cloudflare Workers Docs](https://developers.cloudflare.com/workers/)  -  wrangler config, bindings, static assets, cron, pricing
+- [Cloudflare Workers AI Docs](https://developers.cloudflare.com/workers-ai/)  -  binding config, neuron pricing, model names
 - [Auto Resource Provisioning Changelog](https://developers.cloudflare.com/changelog/post/2025-10-24-automatic-resource-provisioning/)
 - [Wrangler Auto-Config GA Changelog](https://developers.cloudflare.com/changelog/post/2026-02-25-wrangler-autoconfig-ga/)
-- [`@cloudflare/workers-types` v4.20260511](https://www.npmjs.com/package/@cloudflare/workers-types) — binding API signatures
-- [GitHub workers-sdk #13632](https://github.com/cloudflare/workers-sdk/issues/13632) — D1 auto-provision + TOML write-back bugs
-- [GitHub workers-sdk #8721](https://github.com/cloudflare/workers-sdk/issues/8721) — KV re-provisioning
-- [GitHub workers-sdk #11167](https://github.com/cloudflare/workers-sdk/issues/11167) — env block limitation
-- [GitHub workers-sdk #10726](https://github.com/cloudflare/workers-sdk/issues/10726) — duplicate binding names
-- [GitHub workerd #3559](https://github.com/cloudflare/workerd/discussions/3559) — JSONC vs TOML community discussion
-- [Claude Code Skills Docs](https://code.claude.com/docs/en/skills) — SKILL.md format, `${CLAUDE_SKILL_DIR}`, allowed-tools
-- [Claude Code Hooks Docs](https://code.claude.com/docs/en/hooks) — PostToolUse, updatedToolOutput
-- [GitHub claude-code #14956](https://github.com/anthropics/claude-code/issues/14956) — allowed-tools Bash permission bug
+- [`@cloudflare/workers-types` v4.20260511](https://www.npmjs.com/package/@cloudflare/workers-types)  -  binding API signatures
+- [GitHub workers-sdk #13632](https://github.com/cloudflare/workers-sdk/issues/13632)  -  D1 auto-provision + TOML write-back bugs
+- [GitHub workers-sdk #8721](https://github.com/cloudflare/workers-sdk/issues/8721)  -  KV re-provisioning
+- [GitHub workers-sdk #11167](https://github.com/cloudflare/workers-sdk/issues/11167)  -  env block limitation
+- [GitHub workers-sdk #10726](https://github.com/cloudflare/workers-sdk/issues/10726)  -  duplicate binding names
+- [GitHub workerd #3559](https://github.com/cloudflare/workerd/discussions/3559)  -  JSONC vs TOML community discussion
+- [Claude Code Skills Docs](https://code.claude.com/docs/en/skills)  -  SKILL.md format, `${CLAUDE_SKILL_DIR}`, allowed-tools
+- [Claude Code Hooks Docs](https://code.claude.com/docs/en/hooks)  -  PostToolUse, updatedToolOutput
+- [GitHub claude-code #14956](https://github.com/anthropics/claude-code/issues/14956)  -  allowed-tools Bash permission bug

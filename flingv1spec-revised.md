@@ -47,7 +47,7 @@ allowed-tools: >
 - **`allowed-tools`**: Pre-approves wrangler and filesystem inspection so Claude doesn't prompt for every bash call during deploy. **Note:** There is a [known bug (issue #14956)](https://github.com/anthropics/claude-code/issues/14956) where skill-scoped `allowed-tools` Bash permissions may still prompt for approval despite being listed. If this affects deploy UX, users may need to grant permissions manually on first run. Monitor this issue.
 - **`arguments: [target]`**: Enables `$target` substitution in the skill body. `/fling my-app` makes `$target` = `my-app`. `/fling ./dist` makes `$target` = `./dist`. (Named arguments via the `arguments` frontmatter field; `$ARGUMENTS` is also available as the full raw string.)
 - **No `context: fork`**: Fling needs access to the working directory and conversation context to know what was just built. Runs inline.
-- **Concise body**: Skill content persists in context after invocation and counts against token budget on compaction. Keep it short — this is a one-shot action, not ongoing guidance.
+- **Concise body**: Skill content persists in context after invocation and counts against token budget on compaction. Keep it short  -  this is a one-shot action, not ongoing guidance.
 
 ---
 
@@ -60,7 +60,7 @@ fling/
     └── wrangler-templates.md         # Config templates for static & worker deploys
 ```
 
-Uses `${CLAUDE_SKILL_DIR}` to reference templates so paths resolve correctly whether installed as personal skill, project skill, or plugin. (Officially documented variable — resolves to the directory containing the skill's SKILL.md file.)
+Uses `${CLAUDE_SKILL_DIR}` to reference templates so paths resolve correctly whether installed as personal skill, project skill, or plugin. (Officially documented variable  -  resolves to the directory containing the skill's SKILL.md file.)
 
 ---
 
@@ -151,7 +151,7 @@ jsonc:
   }
 }
 
-Equivalent toml (for reference only — generate jsonc for new projects):
+Equivalent toml (for reference only  -  generate jsonc for new projects):
 name = "{{PROJECT_NAME}}"
 compatibility_date = "{{TODAY_YYYY-MM-DD}}"
 
@@ -249,16 +249,16 @@ Clone repo, copy `skills/fling/` into `~/.claude/skills/` for personal use or `.
 
 These are future PRs, not V1 scope:
 
-- **Custom domains** — V1 is workers.dev subdomains only
-- **KV/D1/R2 bindings** — V1 is static/simple Workers only
-- **Preview/staging environments** — V1 deploys to production
-- **Versioning/rollback** — V1 is fire-and-forget
-- **Build step** — V1 assumes already-built output. No `npm run build` (but V1 detects the missing build and tells you)
-- **CI/CD integration** — V1 is interactive, terminal-only
-- **Teardown/undeploy** (`/unfling`?) — V1 doesn't manage lifecycle
-- **MCP server wrapper** — Deploy from Claude.ai without Claude Code
-- **Project registry** — Track what you've flung and where
-- **`context: fork`** — Could run deploys in a subagent later for isolation
+- **Custom domains**  -  V1 is workers.dev subdomains only
+- **KV/D1/R2 bindings**  -  V1 is static/simple Workers only
+- **Preview/staging environments**  -  V1 deploys to production
+- **Versioning/rollback**  -  V1 is fire-and-forget
+- **Build step**  -  V1 assumes already-built output. No `npm run build` (but V1 detects the missing build and tells you)
+- **CI/CD integration**  -  V1 is interactive, terminal-only
+- **Teardown/undeploy** (`/unfling`?)  -  V1 doesn't manage lifecycle
+- **MCP server wrapper**  -  Deploy from Claude.ai without Claude Code
+- **Project registry**  -  Track what you've flung and where
+- **`context: fork`**  -  Could run deploys in a subagent later for isolation
 
 ---
 
@@ -267,7 +267,7 @@ These are future PRs, not V1 scope:
 ```
 # Fling
 
-> `/fling` — Ship artifacts from Claude Code to Cloudflare Workers.
+> `/fling`  -  Ship artifacts from Claude Code to Cloudflare Workers.
 
 [30-second GIF: prompt -> generate -> /fling -> live URL]
 
@@ -326,23 +326,23 @@ V1 is done when:
 These findings from official docs and community research shaped the revisions above:
 
 ### Sources
-- [Claude Code Skills docs](https://code.claude.com/docs/en/skills) — `${CLAUDE_SKILL_DIR}`, `allowed-tools`, `arguments`, `disable-model-invocation`, `!` backtick syntax all confirmed
-- [Claude Code Plugin docs](https://code.claude.com/docs/en/plugins) — marketplace two-step install model
-- [Cloudflare Wrangler Configuration](https://developers.cloudflare.com/workers/wrangler/configuration/) — jsonc preference, `[assets]` syntax
-- [Cloudflare workers.dev routing](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) — name validation rules
-- [Wrangler structured output (Nov 2025)](https://developers.cloudflare.com/changelog/post/2025-11-03-wrangler-output-file/) — `WRANGLER_OUTPUT_FILE_PATH`
-- [Wrangler `whoami` command](https://developers.cloudflare.com/workers/wrangler/commands/general/) — `--json` flag for reliable auth check
-- [allowed-tools bug #14956](https://github.com/anthropics/claude-code/issues/14956) — skill Bash permissions may still prompt
+- [Claude Code Skills docs](https://code.claude.com/docs/en/skills)  -  `${CLAUDE_SKILL_DIR}`, `allowed-tools`, `arguments`, `disable-model-invocation`, `!` backtick syntax all confirmed
+- [Claude Code Plugin docs](https://code.claude.com/docs/en/plugins)  -  marketplace two-step install model
+- [Cloudflare Wrangler Configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)  -  jsonc preference, `[assets]` syntax
+- [Cloudflare workers.dev routing](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)  -  name validation rules
+- [Wrangler structured output (Nov 2025)](https://developers.cloudflare.com/changelog/post/2025-11-03-wrangler-output-file/)  -  `WRANGLER_OUTPUT_FILE_PATH`
+- [Wrangler `whoami` command](https://developers.cloudflare.com/workers/wrangler/commands/general/)  -  `--json` flag for reliable auth check
+- [allowed-tools bug #14956](https://github.com/anthropics/claude-code/issues/14956)  -  skill Bash permissions may still prompt
 
 ### Key Changes from Original Spec
 1. **Auth pre-flight added**: `wrangler whoami --json` catches auth issues before deploy attempt
 2. **Config format**: Generate `wrangler.jsonc` instead of `wrangler.toml` (Cloudflare recommendation since v3.91.0)
 3. **URL extraction**: Use `WRANGLER_OUTPUT_FILE_PATH` structured JSON output instead of fragile stdout regex
 4. **Name sanitization tightened**: Explicit regex, no underscores allowed (Cloudflare only allows `[a-z0-9-]`)
-5. **Build detection**: Detects `package.json` with build script but missing output folder — tells user to build first
+5. **Build detection**: Detects `package.json` with build script but missing output folder  -  tells user to build first
 6. **Plugin install syntax**: Updated to two-step marketplace model per official docs
 7. **allowed-tools bug noted**: Issue #14956 may cause permission prompts despite pre-approval
 
 ### Community Validation
-- [Curated skills lists](https://github.com/travisvn/awesome-claude-skills) — active community ecosystem; potential distribution channel
+- [Curated skills lists](https://github.com/travisvn/awesome-claude-skills)  -  active community ecosystem; potential distribution channel
 - Note: Reddit research via MCP tool produced fabricated results (post IDs mapped to unrelated content). No Reddit-sourced claims are included in this spec.
