@@ -20,12 +20,13 @@ if not os.environ.get("CLOUDFLARE_API_TOKEN"):
 mcp = FastMCP("fling")
 
 
-async def run_wrangler(*args: str, timeout: int = 120) -> tuple[str, str, int]:
+async def run_wrangler(*args: str, timeout: int = 120, extra_env: dict[str, str] | None = None) -> tuple[str, str, int]:
+    subprocess_env = {**os.environ, **(extra_env or {})}
     proc = await asyncio.create_subprocess_exec(
         "wrangler", *args,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
-        env={**os.environ},
+        env=subprocess_env,
     )
     try:
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
@@ -40,6 +41,13 @@ async def deploy_worker(
     script_path: Annotated[str, Field(description="Path to the worker script or directory to deploy")],
     name: Annotated[str | None, Field(description="Worker name (defaults to wrangler.toml name)")] = None,
     autoconfig: Annotated[bool, Field(description="Use --x-autoconfig for framework detection")] = False,
+    env: Annotated[str | None, Field(description="Wrangler environment to target (e.g. staging, production)")] = None,
+    config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
+    dry_run: Annotated[bool, Field(description="Preview what would be deployed without executing")] = False,
+    keep_vars: Annotated[bool, Field(description="Preserve environment variables across deploys")] = False,
+    secrets_file: Annotated[str | None, Field(description="Path to secrets file for bulk secret upload")] = None,
+    routes: Annotated[str | None, Field(description="Route pattern (e.g. example.com/*)")] = None,
+    domain: Annotated[str | None, Field(description="Custom domain for the Worker")] = None,
 ) -> str:
     """Deploy a Worker to Cloudflare. Parses deploy output for URL, version, and targets."""
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
@@ -51,14 +59,24 @@ async def deploy_worker(
             args.extend(["--name", name])
         if autoconfig:
             args.append("--x-autoconfig")
+        if env:
+            args.extend(["--env", env])
+        if config:
+            args.extend(["--config", config])
+        if dry_run:
+            args.append("--dry-run")
+        if keep_vars:
+            args.append("--keep-vars")
+        if secrets_file:
+            args.extend(["--secrets-file", secrets_file])
+        if routes:
+            args.extend(["--routes", routes])
+        if domain:
+            args.extend(["--domain", domain])
 
-        env_backup = os.environ.copy()
-        os.environ["WRANGLER_OUTPUT_FILE_PATH"] = output_path
-        try:
-            stdout, stderr, rc = await run_wrangler(*args)
-        finally:
-            os.environ.clear()
-            os.environ.update(env_backup)
+        stdout, stderr, rc = await run_wrangler(
+            *args, extra_env={"WRANGLER_OUTPUT_FILE_PATH": output_path}
+        )
 
         if rc != 0:
             raise ToolError(f"Deploy failed:\n{stderr}")
@@ -97,8 +115,15 @@ async def tail_worker(
     status_filter: Annotated[str | None, Field(description="Filter by status: ok, error, canceled")] = None,
     method_filter: Annotated[str | None, Field(description="Filter by HTTP method: GET, POST, etc.")] = None,
     search: Annotated[str | None, Field(description="Search string to filter log messages")] = None,
+    env: Annotated[str | None, Field(description="Wrangler environment to target (e.g. staging, production)")] = None,
+    config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
+    sampling_rate: Annotated[float | None, Field(description="Sampling rate between 0 and 1", ge=0, le=1)] = None,
+    ip_filter: Annotated[str | None, Field(description="Filter by client IP address")] = None,
+    header_filter: Annotated[str | None, Field(description="Filter by HTTP header (key:value)")] = None,
+    version_id: Annotated[str | None, Field(description="Filter to a specific version ID")] = None,
+    duration: Annotated[int, Field(description="Seconds to collect logs (default 10)", gt=0)] = 10,
 ) -> str:
-    """Stream real-time logs from a deployed Worker for ~10 seconds."""
+    """Stream real-time logs from a deployed Worker."""
     args = ["tail", worker_name, "--format", "json"]
     if status_filter:
         args.extend(["--status", status_filter])
@@ -106,6 +131,18 @@ async def tail_worker(
         args.extend(["--method", method_filter])
     if search:
         args.extend(["--search", search])
+    if env:
+        args.extend(["--env", env])
+    if config:
+        args.extend(["--config", config])
+    if sampling_rate is not None:
+        args.extend(["--sampling-rate", str(sampling_rate)])
+    if ip_filter:
+        args.extend(["--ip", ip_filter])
+    if header_filter:
+        args.extend(["--header", header_filter])
+    if version_id:
+        args.extend(["--version-id", version_id])
 
     proc = await asyncio.create_subprocess_exec(
         "wrangler", *args,
@@ -121,7 +158,7 @@ async def tail_worker(
             async for line in proc.stdout:
                 lines.append(line.decode().strip())
 
-        await asyncio.wait_for(read_output(), timeout=10)
+        await asyncio.wait_for(read_output(), timeout=duration)
     except asyncio.TimeoutError:
         pass
     finally:
@@ -129,7 +166,7 @@ async def tail_worker(
         await proc.wait()
 
     if not lines:
-        return "No log events captured in 10 seconds."
+        return f"No log events captured in {duration} seconds."
     return "\n".join(lines)
 
 
@@ -137,6 +174,10 @@ async def tail_worker(
 async def rollback_worker(
     version_id: Annotated[str | None, Field(description="Specific version ID to roll back to")] = None,
     confirmed: Annotated[bool, Field(description="Must be true to execute. False returns warnings only.")] = False,
+    env: Annotated[str | None, Field(description="Wrangler environment to target (e.g. staging, production)")] = None,
+    config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
+    name: Annotated[str | None, Field(description="Worker name (overrides wrangler.toml)")] = None,
+    message: Annotated[str | None, Field(description="Rollback reason message")] = None,
 ) -> str:
     """Roll back a Worker to a previous version. Requires confirmed=true to execute."""
     warnings = [
@@ -154,6 +195,14 @@ async def rollback_worker(
     args = ["rollback"]
     if version_id:
         args.extend(["--version-id", version_id])
+    if env:
+        args.extend(["--env", env])
+    if config:
+        args.extend(["--config", config])
+    if name:
+        args.extend(["--name", name])
+    if message:
+        args.extend(["--message", message])
     args.append("--yes")
 
     stdout, stderr, rc = await run_wrangler(*args)
@@ -167,15 +216,27 @@ async def rollback_worker(
 async def delete_worker(
     worker_name: Annotated[str, Field(description="Name of the Worker to delete")],
     dry_run: Annotated[bool, Field(description="If true (default), only shows what would be deleted")] = True,
+    env: Annotated[str | None, Field(description="Wrangler environment to target (e.g. staging, production)")] = None,
+    config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
 ) -> str:
     """Delete a deployed Worker. Default is dry_run=true for safety."""
     if dry_run:
-        stdout, stderr, rc = await run_wrangler("deployments", "list", worker_name)
+        args = ["deployments", "list", worker_name]
+        if env:
+            args.extend(["--env", env])
+        if config:
+            args.extend(["--config", config])
+        stdout, stderr, rc = await run_wrangler(*args)
         if rc != 0:
             raise ToolError(f"Failed to list deployments:\n{stderr}")
         return f"DRY RUN — would delete worker '{worker_name}'.\nCurrent deployments:\n{stdout.strip()}\n\nSet dry_run=false to actually delete."
 
-    stdout, stderr, rc = await run_wrangler("delete", worker_name, "--yes")
+    args = ["delete", worker_name, "--yes"]
+    if env:
+        args.extend(["--env", env])
+    if config:
+        args.extend(["--config", config])
+    stdout, stderr, rc = await run_wrangler(*args)
     if rc != 0:
         raise ToolError(f"Delete failed:\n{stderr}")
 
@@ -185,11 +246,23 @@ async def delete_worker(
 @mcp.tool()
 async def preview_worker(
     preview_alias: Annotated[str | None, Field(description="Optional alias for the preview version")] = None,
+    env: Annotated[str | None, Field(description="Wrangler environment to target (e.g. staging, production)")] = None,
+    config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
+    message: Annotated[str | None, Field(description="Version upload message")] = None,
+    secrets_file: Annotated[str | None, Field(description="Path to secrets file")] = None,
 ) -> str:
     """Upload a new version without deploying to production."""
     args = ["versions", "upload"]
     if preview_alias:
         args.extend(["--tag", preview_alias])
+    if env:
+        args.extend(["--env", env])
+    if config:
+        args.extend(["--config", config])
+    if message:
+        args.extend(["--message", message])
+    if secrets_file:
+        args.extend(["--secrets-file", secrets_file])
 
     stdout, stderr, rc = await run_wrangler(*args)
     if rc != 0:
@@ -202,11 +275,26 @@ async def preview_worker(
 async def dev_worker(
     port: Annotated[int, Field(description="Local dev server port")] = 8787,
     tunnel: Annotated[bool, Field(description="Expose via Cloudflare tunnel")] = False,
+    env: Annotated[str | None, Field(description="Wrangler environment to target (e.g. staging, production)")] = None,
+    config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
+    persist_to: Annotated[str | None, Field(description="Path to persist local state (KV, D1, R2 data)")] = None,
+    test_scheduled: Annotated[bool, Field(description="Expose /__scheduled endpoint for cron testing")] = False,
+    log_level: Annotated[str | None, Field(description="Log level: debug, info, log, warn, error, none")] = None,
 ) -> str:
     """Start a local dev server. Returns immediately — server runs in background."""
     args = ["dev", "--port", str(port)]
     if tunnel:
         args.append("--remote")
+    if env:
+        args.extend(["--env", env])
+    if config:
+        args.extend(["--config", config])
+    if persist_to:
+        args.extend(["--persist-to", persist_to])
+    if test_scheduled:
+        args.append("--test-scheduled")
+    if log_level:
+        args.extend(["--log-level", log_level])
 
     proc = await asyncio.create_subprocess_exec(
         "wrangler", *args,

@@ -102,6 +102,25 @@ Read `${CLAUDE_SKILL_DIR}/references/deploy-templates.md` for templates.
 - Existing config → do NOT overwrite. Inform user of any missing bindings to add manually.
 - Name: $target if name, else parent dir. Sanitize: `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`.
 
+## Route and domain detection
+
+Check existing wrangler config for routes and custom domains:
+
+```bash
+# Routes
+grep -o '"routes"[[:space:]]*:' wrangler.jsonc 2>/dev/null || grep '^routes' wrangler.toml 2>/dev/null
+# Custom domains
+grep -o '"custom_domains"[[:space:]]*:' wrangler.jsonc 2>/dev/null || grep 'custom_domains' wrangler.toml 2>/dev/null
+```
+
+If routes or custom domains are found:
+- Display the actual domain/route in the confirmation prompt instead of `<name>.workers.dev`
+- Example: "Fling to `app.example.com`? (y/n)" instead of "Fling to `my-app.workers.dev`? (y/n)"
+
+If deploying a new project and the user mentions a custom domain:
+- Ask: "Would you like to route this to a custom domain? (If so, the domain must already be configured in your Cloudflare account.)"
+- Pass the domain via the `domain` parameter to `deploy_worker`
+
 ## Confirmation + billing warnings
 
 Display: project name, deploy type, detected bindings (grouped HIGH/MEDIUM), build step, URL.

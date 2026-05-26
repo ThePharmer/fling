@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.4.0",
   "name": "fling",
   "description": "Deploy artifacts from Claude Code to Cloudflare Workers via MCP server with secure credential isolation.",
   "author": { "name": "ThePharmer" },

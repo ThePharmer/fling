@@ -357,60 +357,6 @@ class TestDeployWorker:
 
         assert "--x-autoconfig" not in captured_args
 
-    # --- Mutation 2: env restore after deploy ---
-
-    @pytest.mark.asyncio
-    async def test_deployWorker_removesWranglerOutputFilePath_afterSuccess(self, clean_env):
-        """
-        Mutation 2: deploy_worker does not restore env after setting WRANGLER_OUTPUT_FILE_PATH.
-        Spec: ALWAYS restores os.environ even on success.
-        Bug caught: env var leaks into the process after deploy.
-        """
-        ndjson = json.dumps({"type": "deploy", "worker_name": "w",
-                             "version_id": "v1", "targets": []}).encode()
-        mock_proc = make_mock_proc(stdout_bytes=b"ok", returncode=0)
-
-        with patch("server.asyncio.create_subprocess_exec",
-                   return_value=mock_proc):
-            with patch("builtins.open", mock_open(read_data=ndjson.decode())):
-                with patch("os.unlink"):
-                    with patch("tempfile.NamedTemporaryFile") as mock_tmp:
-                        mock_tmp.return_value.__enter__ = MagicMock(
-                            return_value=MagicMock(name="/tmp/fake.json")
-                        )
-                        mock_tmp.return_value.__exit__ = MagicMock(return_value=False)
-                        try:
-                            await deploy_worker("worker.js")
-                        except Exception:
-                            pass
-
-        assert "WRANGLER_OUTPUT_FILE_PATH" not in os.environ, (
-            "WRANGLER_OUTPUT_FILE_PATH must be removed from os.environ after success"
-        )
-
-    @pytest.mark.asyncio
-    async def test_deployWorker_removesWranglerOutputFilePath_afterFailure(self, clean_env):
-        """
-        Mutation 2 (failure path): env must be restored even when wrangler fails.
-        Bug caught: env var leaks after a failed deploy.
-        """
-        mock_proc = make_mock_proc(stderr_bytes=b"fatal error", returncode=1)
-
-        with patch("server.asyncio.create_subprocess_exec",
-                   return_value=mock_proc):
-            with patch("os.unlink"):
-                with patch("tempfile.NamedTemporaryFile") as mock_tmp:
-                    tmp_mock_obj = MagicMock()
-                    tmp_mock_obj.name = "/tmp/fake_fail.json"
-                    mock_tmp.return_value.__enter__ = MagicMock(return_value=tmp_mock_obj)
-                    mock_tmp.return_value.__exit__ = MagicMock(return_value=False)
-                    with pytest.raises(ToolError):
-                        await deploy_worker("worker.js")
-
-        assert "WRANGLER_OUTPUT_FILE_PATH" not in os.environ, (
-            "WRANGLER_OUTPUT_FILE_PATH must be removed from os.environ even after failure"
-        )
-
     # --- Mutation 3: temp file deleted on failure ---
 
     @pytest.mark.asyncio

@@ -2,7 +2,7 @@
 
 > Expand Fling from "artifact → live URL" to "artifact → live app with storage, AI, and lifecycle management."
 
-**Status:** Draft
+**Status:** Superseded by V3
 **Date:** 2026-05-11
 **Depends on:** None (V1 files exist but are unreleased  -  this spec supersedes V1)
 **Platform:** Claude Code skill (plugin distribution)

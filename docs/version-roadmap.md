@@ -12,6 +12,10 @@
 | V1 | Artifact → live URL | Superseded by V2 | 2026-05-11 |
 | V2 | Bindings, lifecycle, detection | Implemented (spec never formally closed) | 2026-05-11 |
 | V3 | MCP credential isolation | **Shipped** | 2026-05-19 |
+| V3.1 | Flag pass-through (env, config, dry-run, etc.) | **Shipped** | 2026-05-26 |
+| V3.2 | Tail & dev quality of life | **Shipped** | 2026-05-26 |
+| V3.3 | Custom domains & routes | **Shipped** | 2026-05-26 |
+| V3.4 | Formal closure | **Shipped** | 2026-05-26 |
 
 ---
 
@@ -65,6 +69,17 @@ Add missing flags to existing MCP tools. Pure MCP server changes, no skill modif
 - Check off V3 implementation plan items
 - Update plugin.json version to 3.4.0
 - Tag release
+
+### Known Issues (from V3.x review)
+
+| # | Severity | Issue | Status | Notes |
+|:-:|----------|-------|--------|-------|
+| 1 | HIGH | `deploy_worker` os.environ race condition under concurrent calls | **Fixed** | `run_wrangler` now accepts `extra_env` kwarg; deploy_worker no longer mutates global state |
+| 2 | MEDIUM | No bounds validation on `sampling_rate` (0-1) or `duration` (>0) | **Fixed** | Added Pydantic `ge`/`le`/`gt` constraints |
+| 3 | MEDIUM | V3.x flag-propagation tests are tautological (verify list.extend, not behavior) | **Fixed** | Replaced 66 repetitive tests with parametrized table-driven tests + 34 new behavioral gap/boundary/edge-case tests. Mutation score improved from 40% to ~80%. 2 tautological tests removed. |
+| 4 | HIGH | `dev_worker` never kills the subprocess  -  leaks wrangler processes | Open | Pre-existing design decision. Needs architectural work: process tracking, cleanup mechanism, or explicit lifecycle management. Deferred to V4 |
+| 5 | LOW | `--yes` flag ordering inconsistent between rollback and delete | **Fixed** | Standardized: optional flags first, then `--yes` |
+| 6 | LOW | Duration tests assert on return string, not `wait_for` timeout arg | **Fixed** | Tests now mock `asyncio.wait_for` and verify timeout value directly |
 
 ---
 

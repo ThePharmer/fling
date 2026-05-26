@@ -153,7 +153,8 @@ Secret values (API keys in your code) are still never handled  -  you set them v
 - Queue bindings
 - Gradual rollouts (traffic splitting)
 - D1 migration management
-- /fling promote (preview → production)
+- /fling promote (preview -> production)
+- Project analysis tool (V4 — move detection into MCP server)
 
 ## License
 
