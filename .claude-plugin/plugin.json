@@ -1,5 +1,5 @@
 {
-  "version": "3.4.0",
+  "version": "3.5.0",
   "name": "fling",
   "description": "Deploy artifacts from Claude Code to Cloudflare Workers via MCP server with secure credential isolation.",
   "author": { "name": "ThePharmer" },
@@ -12,6 +12,18 @@
       "description": "Cloudflare API token with Workers permissions",
       "type": "string",
       "sensitive": true
+    },
+    "workers_tier": {
+      "title": "Workers Plan Tier",
+      "description": "Optional: 'free' or 'paid'. When set, fling enforces exact plan limits in the pre-deploy size check instead of a generic advisory.",
+      "type": "string",
+      "required": false
+    },
+    "protected_workers": {
+      "title": "Protected Workers",
+      "description": "Optional: comma-separated Worker names fling must never deploy over, roll back, or delete (e.g. production workers in this account).",
+      "type": "string",
+      "required": false
     }
   }
 }

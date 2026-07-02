@@ -10,6 +10,7 @@ from pydantic import Field
 import asyncio
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -18,6 +19,58 @@ if not os.environ.get("CLOUDFLARE_API_TOKEN"):
     sys.exit(1)
 
 mcp = FastMCP("fling")
+
+
+def _protected_names() -> set[str]:
+    """Worker names fling must never deploy over, roll back, or delete.
+
+    Comma-separated in FLING_PROTECTED_WORKERS (plugin setting `protected_workers`).
+    Read per-call so config changes apply without a server restart.
+    """
+    raw = os.environ.get("FLING_PROTECTED_WORKERS", "")
+    return {n.strip() for n in raw.split(",") if n.strip()}
+
+
+def _check_protected(worker_name: str | None, action: str) -> None:
+    if worker_name and worker_name in _protected_names():
+        raise ToolError(
+            f"Refusing to {action} worker '{worker_name}': it is listed in "
+            f"FLING_PROTECTED_WORKERS. Remove it from the protected list in "
+            f"plugin settings if this is intentional."
+        )
+
+
+def _config_worker_name(script_path: str | None, config: str | None) -> str | None:
+    """Best-effort: resolve the worker name wrangler would use from its config file.
+
+    Checks the explicit --config path first, then wrangler.jsonc/wrangler.toml
+    next to script_path, then the current directory. Returns None if not found —
+    the guard then only applies to explicitly passed names.
+    """
+    candidates: list[str] = []
+    if config:
+        candidates.append(config)
+    dirs = []
+    if script_path:
+        d = script_path if os.path.isdir(script_path) else os.path.dirname(script_path) or "."
+        dirs.append(d)
+    dirs.append(".")
+    for d in dirs:
+        candidates.extend([os.path.join(d, "wrangler.jsonc"), os.path.join(d, "wrangler.toml")])
+
+    for path in candidates:
+        try:
+            with open(path) as f:
+                text = f.read()
+        except OSError:
+            continue
+        if path.endswith(".toml"):
+            m = re.search(r'^\s*name\s*=\s*"([^"]+)"', text, re.MULTILINE)
+        else:
+            m = re.search(r'"name"\s*:\s*"([^"]+)"', text)
+        if m:
+            return m.group(1)
+    return None
 
 
 async def run_wrangler(*args: str, timeout: int = 120, extra_env: dict[str, str] | None = None) -> tuple[str, str, int]:
@@ -50,6 +103,8 @@ async def deploy_worker(
     domain: Annotated[str | None, Field(description="Custom domain for the Worker")] = None,
 ) -> str:
     """Deploy a Worker to Cloudflare. Parses deploy output for URL, version, and targets."""
+    _check_protected(name or _config_worker_name(script_path, config), "deploy over")
+
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
         output_path = f.name
 
@@ -83,23 +138,52 @@ async def deploy_worker(
 
         result = {"stdout": stdout.strip()}
 
+        # Provisioning ID keys wrangler may emit when a binding is auto-created
+        # (id omitted in config). Collected so the skill can write them back into
+        # wrangler.jsonc and close the provisioning loop. Schema-tolerant: we do
+        # not assume a fixed entry "type", only the presence of an id-like key.
+        _PROVISION_ID_KEYS = ("database_id", "namespace_id", "bucket_name", "index_name", "id")
+        provisioned: list[dict] = []
+
         try:
+            entries = []
             with open(output_path) as f:
                 for line in f:
                     line = line.strip()
                     if not line:
                         continue
                     try:
-                        entry = json.loads(line)
+                        entries.append(json.loads(line))
                     except json.JSONDecodeError:
                         continue
-                    if entry.get("type") == "deploy":
-                        result["worker_name"] = entry.get("worker_name", "")
-                        result["version_id"] = entry.get("version_id", "")
-                        result["targets"] = entry.get("targets", {})
-                        break
+
+            # First entry with type=="deploy" wins (deploy metadata).
+            for entry in entries:
+                if entry.get("type") == "deploy":
+                    result["worker_name"] = entry.get("worker_name", "")
+                    result["version_id"] = entry.get("version_id", "")
+                    result["targets"] = entry.get("targets", {})
+                    break
+
+            # Collect any auto-provisioned resource IDs (distinct from the deploy
+            # entry, which carries worker_name/version_id, not resource id keys).
+            for entry in entries:
+                if entry.get("type") == "deploy":
+                    continue
+                ids = {k: entry[k] for k in _PROVISION_ID_KEYS if entry.get(k)}
+                if ids and (entry.get("binding") or entry.get("name")):
+                    provisioned.append({
+                        "binding": entry.get("binding") or entry.get("name"),
+                        "resource": entry.get("resource") or entry.get("type"),
+                        **ids,
+                    })
         except FileNotFoundError:
             pass
+
+        # Only surface the key when something was actually provisioned, so the
+        # result shape is unchanged for the common (no-provisioning) deploy.
+        if provisioned:
+            result["provisioned"] = provisioned
 
         return json.dumps(result, indent=2)
     finally:
@@ -180,6 +264,8 @@ async def rollback_worker(
     message: Annotated[str | None, Field(description="Rollback reason message")] = None,
 ) -> str:
     """Roll back a Worker to a previous version. Requires confirmed=true to execute."""
+    _check_protected(name or _config_worker_name(None, config), "roll back")
+
     warnings = [
         "1. Rollback replaces the current production version immediately.",
         "2. Any in-flight requests to the current version may be dropped.",
@@ -220,6 +306,8 @@ async def delete_worker(
     config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
 ) -> str:
     """Delete a deployed Worker. Default is dry_run=true for safety."""
+    _check_protected(worker_name, "delete")
+
     if dry_run:
         args = ["deployments", "list", worker_name]
         if env:

@@ -1376,3 +1376,181 @@ class TestGapCoverage:
         assert "doomed-worker" in captured_args, (
             "worker_name 'doomed-worker' must appear in subprocess args when dry_run=False"
         )
+
+
+# ===========================================================================
+# deploy_worker — auto-provisioned ID collection (#3 write-back support)
+# ===========================================================================
+
+class TestDeployWorkerProvisioning:
+    """deploy_worker collects auto-provisioned resource IDs into result['provisioned']."""
+
+    async def _run_with_ndjson(self, ndjson_content):
+        mock_proc = make_mock_proc(stdout_bytes=b"ok", returncode=0)
+        with patch("server.asyncio.create_subprocess_exec", return_value=mock_proc):
+            with patch("builtins.open", mock_open(read_data=ndjson_content)):
+                with patch("os.unlink"):
+                    with patch("tempfile.NamedTemporaryFile") as mock_tmp:
+                        tmp_obj = MagicMock()
+                        tmp_obj.name = "/tmp/wrangler_prov.json"
+                        mock_tmp.return_value.__enter__ = MagicMock(return_value=tmp_obj)
+                        mock_tmp.return_value.__exit__ = MagicMock(return_value=False)
+                        return json.loads(await deploy_worker("worker.js"))
+
+    @pytest.mark.asyncio
+    async def test_deployWorker_collectsProvisionedId_withBindingAndIdKey(self):
+        """
+        Spec: an entry carrying a binding name + an id-like key (database_id, etc.)
+        is collected into result['provisioned'] so the skill can pin it in config.
+        """
+        deploy_entry = {"type": "deploy", "worker_name": "w", "version_id": "v1", "targets": []}
+        prov_entry = {"type": "create", "resource": "d1", "binding": "DB",
+                      "database_id": "db-uuid-123"}
+        parsed = await self._run_with_ndjson(
+            json.dumps(deploy_entry) + "\n" + json.dumps(prov_entry) + "\n"
+        )
+
+        assert "provisioned" in parsed, "result must include 'provisioned' when an id was emitted"
+        entry = parsed["provisioned"][0]
+        assert entry["binding"] == "DB"
+        assert entry["database_id"] == "db-uuid-123"
+
+    @pytest.mark.asyncio
+    async def test_deployWorker_omitsProvisionedKey_whenNoneEmitted(self):
+        """
+        Spec: result shape is unchanged for the common no-provisioning deploy —
+        the 'provisioned' key must be absent, not an empty list.
+        """
+        deploy_entry = {"type": "deploy", "worker_name": "w", "version_id": "v1", "targets": []}
+        parsed = await self._run_with_ndjson(json.dumps(deploy_entry) + "\n")
+
+        assert "provisioned" not in parsed, "no 'provisioned' key when nothing was provisioned"
+
+    @pytest.mark.asyncio
+    async def test_deployWorker_ignoresIdEntryWithoutBinding(self):
+        """
+        Spec: an entry with an id-like key but no binding/name (e.g. a summary line)
+        must NOT be collected — guards against false-positive write-backs.
+        """
+        deploy_entry = {"type": "deploy", "worker_name": "w", "version_id": "v1", "targets": []}
+        noise = {"type": "summary", "id": "not-a-binding-id"}
+        parsed = await self._run_with_ndjson(
+            json.dumps(deploy_entry) + "\n" + json.dumps(noise) + "\n"
+        )
+
+        assert "provisioned" not in parsed, "id-bearing entry without a binding must be ignored"
+
+    @pytest.mark.asyncio
+    async def test_deployWorker_doesNotCollectDeployEntryAsProvisioned(self):
+        """
+        Spec: the type=='deploy' entry supplies deploy metadata only and must never
+        appear in 'provisioned', even though collection scans every line.
+        """
+        deploy_entry = {"type": "deploy", "worker_name": "w", "version_id": "v1",
+                        "targets": [], "binding": "SHOULD_NOT_COLLECT", "id": "x"}
+        parsed = await self._run_with_ndjson(json.dumps(deploy_entry) + "\n")
+
+        assert "provisioned" not in parsed, "deploy entry must be skipped by provisioning scan"
+        assert parsed["worker_name"] == "w"
+
+
+# ===========================================================================
+# Protected workers guardrail (FLING_PROTECTED_WORKERS)
+# ===========================================================================
+
+class TestProtectedWorkers:
+    """deploy/rollback/delete must refuse workers listed in FLING_PROTECTED_WORKERS.
+
+    Accident protection, not a security boundary: the API token still permits
+    these operations; the guard stops fling itself from performing them.
+    """
+
+    @pytest.mark.asyncio
+    async def test_deleteWorker_refusesProtectedName_evenDryRun(self, monkeypatch):
+        """Spec: delete (any mode) on a protected name raises ToolError, no subprocess."""
+        monkeypatch.setenv("FLING_PROTECTED_WORKERS", "license-check")
+        exec_mock = AsyncMock()
+
+        with patch("server.asyncio.create_subprocess_exec", exec_mock):
+            with pytest.raises(ToolError) as exc_info:
+                await delete_worker("license-check", dry_run=True)
+
+        exec_mock.assert_not_called()
+        assert "license-check" in str(exc_info.value)
+
+    @pytest.mark.asyncio
+    async def test_deleteWorker_refusesProtectedName_realDelete(self, monkeypatch):
+        monkeypatch.setenv("FLING_PROTECTED_WORKERS", "license-check")
+        exec_mock = AsyncMock()
+
+        with patch("server.asyncio.create_subprocess_exec", exec_mock):
+            with pytest.raises(ToolError):
+                await delete_worker("license-check", dry_run=False)
+
+        exec_mock.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_rollbackWorker_refusesProtectedName_evenConfirmed(self, monkeypatch):
+        """Spec: confirmed=true does not override the protected list."""
+        monkeypatch.setenv("FLING_PROTECTED_WORKERS", "license-check")
+        exec_mock = AsyncMock()
+
+        with patch("server.asyncio.create_subprocess_exec", exec_mock):
+            with pytest.raises(ToolError):
+                await rollback_worker(name="license-check", confirmed=True)
+
+        exec_mock.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_deployWorker_refusesProtectedName_viaNameParam(self, monkeypatch):
+        monkeypatch.setenv("FLING_PROTECTED_WORKERS", "license-check")
+        exec_mock = AsyncMock()
+
+        with patch("server.asyncio.create_subprocess_exec", exec_mock):
+            with pytest.raises(ToolError):
+                await deploy_worker("worker.js", name="license-check")
+
+        exec_mock.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_deployWorker_refusesProtectedName_fromWranglerConfig(self, monkeypatch, tmp_path):
+        """
+        Spec: when no name param is given, the name wrangler would use is resolved
+        from wrangler.jsonc next to the script path — the name-collision case.
+        """
+        monkeypatch.setenv("FLING_PROTECTED_WORKERS", "license-check")
+        (tmp_path / "wrangler.jsonc").write_text(
+            '{\n  // config\n  "name": "license-check",\n  "compatibility_date": "2026-01-01"\n}\n'
+        )
+        exec_mock = AsyncMock()
+
+        with patch("server.asyncio.create_subprocess_exec", exec_mock):
+            with pytest.raises(ToolError):
+                await deploy_worker(str(tmp_path))
+
+        exec_mock.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_deployWorker_allowsUnprotectedName_whenListSet(self, monkeypatch):
+        """Spec: the guard is a denylist — other names deploy normally."""
+        monkeypatch.setenv("FLING_PROTECTED_WORKERS", "license-check, billing-api")
+        mock_proc = make_mock_proc(stdout_bytes=b"ok", returncode=0)
+
+        with patch("server.asyncio.create_subprocess_exec", return_value=mock_proc) as exec_mock:
+            with patch("builtins.open", mock_open(read_data="")):
+                with patch("os.unlink"):
+                    await deploy_worker("worker.js", name="my-experiment")
+
+        exec_mock.assert_called()
+
+    @pytest.mark.asyncio
+    async def test_protectedList_parsesCommaSeparated_withWhitespace(self, monkeypatch):
+        """Spec: 'a , b' protects both a and b (whitespace-tolerant)."""
+        monkeypatch.setenv("FLING_PROTECTED_WORKERS", " license-check , billing-api ")
+        exec_mock = AsyncMock()
+
+        with patch("server.asyncio.create_subprocess_exec", exec_mock):
+            with pytest.raises(ToolError):
+                await delete_worker("billing-api", dry_run=False)
+
+        exec_mock.assert_not_called()

@@ -50,6 +50,37 @@ Add at top level alongside `name`/`main`:
 "ai": { "binding": "{{BINDING_NAME}}" }
 ```
 
+### 5a. Durable Objects
+A DO binding **requires** a paired `migrations` entry, or the deploy fails. SQLite-backed
+classes use `new_sqlite_classes`; legacy KV-backed classes use `new_classes`.
+```jsonc
+"durable_objects": {
+  "bindings": [{ "name": "{{BINDING_NAME}}", "class_name": "{{CLASS_NAME}}" }]
+},
+"migrations": [{ "tag": "v1", "new_sqlite_classes": ["{{CLASS_NAME}}"] }]
+```
+- External DO (class lives in another Worker) → add `"script_name": "{{OTHER_WORKER}}"` to the binding and **omit** the migration here.
+- Never renumber an existing `tag`; append a new migration entry instead.
+
+### 5b. Queues
+```jsonc
+"queues": {
+  "producers": [{ "binding": "{{BINDING_NAME}}", "queue": "{{PROJECT_NAME}}-queue" }],
+  "consumers": [{ "queue": "{{PROJECT_NAME}}-queue", "max_batch_size": 10 }]
+}
+```
+- Producer-only (Worker enqueues) needs just `producers`. A consumer requires a `queue()` handler export.
+
+### 5c. Vectorize
+```jsonc
+"vectorize": [{ "binding": "{{BINDING_NAME}}", "index_name": "{{PROJECT_NAME}}-index" }]
+```
+
+### 5d. Workflows
+```jsonc
+"workflows": [{ "binding": "{{BINDING_NAME}}", "name": "{{PROJECT_NAME}}-wf", "class_name": "{{CLASS_NAME}}" }]
+```
+
 ## 6. Cron Triggers
 ```jsonc
 "triggers": { "crons": ["{{CRON_EXPRESSION}}"] }
@@ -67,6 +98,29 @@ Add at top level alongside `name`/`main`:
 }
 ```
 
+## 8. Observability
+Add for any **Worker** deploy (not asset-only sites). Required for `/fling tail` to return
+logs — without it, tail attaches but production emits nothing.
+```jsonc
+"observability": { "enabled": true, "head_sampling_rate": 1 }
+```
+- `head_sampling_rate`: `1` = log every request (default). Lower it (e.g. `0.1`) for high-traffic Workers to cap log volume.
+- Skip for static-asset-only sites (no Worker = no invocation logs).
+
+## 9. Node.js Compatibility
+Add when the Worker imports Node built-ins or a binding needs them (e.g. Hyperdrive + `pg`),
+or it fails at runtime with "X is not supported":
+```jsonc
+"compatibility_flags": ["nodejs_compat"]
+```
+
+## 10. Smart Placement
+**Only** add when the Worker accesses **D1 or Durable Objects** — placement optimizes for
+data locality. It does nothing for KV, R2, or external-API latency, so do not add it otherwise.
+```jsonc
+"placement": { "mode": "smart" }
+```
+
 ## Template Variables
 
 | Variable | Description |
@@ -76,4 +130,5 @@ Add at top level alongside `name`/`main`:
 | `{{ASSET_DIR}}` | Relative path to static assets directory |
 | `{{ENTRY_POINT}}` | Worker script path |
 | `{{BINDING_NAME}}` | Detected env property name (must be valid JS identifier) |
+| `{{CLASS_NAME}}` | Exported class name for a Durable Object or Workflow |
 | `{{CRON_EXPRESSION}}` | User-provided cron expression |

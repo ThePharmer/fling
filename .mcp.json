@@ -4,7 +4,9 @@
       "command": "uv",
       "args": ["run", "${CLAUDE_PLUGIN_ROOT}/servers/fling-mcp/server.py"],
       "env": {
-        "CLOUDFLARE_API_TOKEN": "${user_config.cf_api_token}"
+        "CLOUDFLARE_API_TOKEN": "${user_config.cf_api_token}",
+        "FLING_WORKERS_TIER": "${user_config.workers_tier}",
+        "FLING_PROTECTED_WORKERS": "${user_config.protected_workers}"
       }
     },
     "cloudflare-bindings": {

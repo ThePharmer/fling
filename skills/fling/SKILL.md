@@ -20,6 +20,9 @@ allowed-tools: >
   Bash(jq *)
   Bash(ls *)
   Bash(mkdir *)
+  Bash(du *)
+  Bash(find *)
+  Bash(wc *)
 ---
 
 ## Pre-flight
@@ -63,7 +66,11 @@ If $target is empty, detect:
 | KV | `env.X.getWithMetadata()` |
 | R2 | `env.X.createMultipartUpload()` / `.resumeMultipartUpload()` |
 | AI | `env.X.run("@cf/...")` |
-| Any | TS `Env` interface types: `KVNamespace`, `D1Database`, `R2Bucket`, `Ai` |
+| Durable Object | exported class `extends DurableObject`, OR `env.X.idFromName()`/`.idFromString()`, OR TS type `DurableObjectNamespace` |
+| Queues | `env.X.send(`/`.sendBatch(`, OR TS type `Queue` |
+| Vectorize | `env.X.query(`/`.insert(`/`.upsert(`, OR TS type `VectorizeIndex`/`Vectorize` |
+| Workflows | exported class `extends WorkflowEntrypoint`, OR `env.X.create(`, OR TS type `Workflow` |
+| Any | TS `Env` interface types: `KVNamespace`, `D1Database`, `R2Bucket`, `Ai`, `DurableObjectNamespace`, `Queue`, `VectorizeIndex`, `Workflow` |
 
 **MEDIUM confidence (confirm with user):**
 
@@ -76,6 +83,8 @@ If $target is empty, detect:
 AI ALWAYS confirms regardless of confidence  -  billing impact (HC-2).
 
 Per binding: use env property name as binding name, validate as JS identifier, deduplicate AI to one per Worker, skip if already in existing config.
+
+**Durable Objects & Workflows** also need the exported `class_name`. For a DO, scaffold the paired `migrations` entry (template 5a) using `new_sqlite_classes` — a DO binding without a migration fails the deploy. If the class is `extends DurableObject` (SQLite) use `new_sqlite_classes`; only use `new_classes` if you can confirm a legacy KV-backed DO. External DOs (binding has `script_name`) get no local migration.
 
 ### Secret detection
 
@@ -93,6 +102,14 @@ Worker + API routes → `run_worker_first` (array or boolean `true`).
 ### Cron detection
 
 `scheduled()` handler found → prompt user for cron expression.
+
+### Runtime compatibility detection
+
+Worker source imports a Node built-in (`import ... from "node:..."`, or bare `fs`/`path`/`crypto`/`stream`/`buffer`), OR a detected binding needs it (Hyperdrive + `pg`/`postgres`, or `aws-sdk`) → add `compatibility_flags: ["nodejs_compat"]` (template 9). Skip if already present in existing config.
+
+### Observability
+
+For any **Worker** deploy (has `main`, not asset-only), scaffold `observability: { enabled: true, head_sampling_rate: 1 }` (template 8) when no `observability` block exists. This is what makes `/fling tail` return logs — without it, tail attaches but sees nothing. Asset-only sites skip this.
 
 ## Config scaffolding
 
@@ -121,6 +138,30 @@ If deploying a new project and the user mentions a custom domain:
 - Ask: "Would you like to route this to a custom domain? (If so, the domain must already be configured in your Cloudflare account.)"
 - Pass the domain via the `domain` parameter to `deploy_worker`
 
+## Size pre-check (limit guardrail)
+
+Before the confirmation prompt, catch deploys that will be rejected server-side.
+
+**Static assets** (tier-independent limits — safe to enforce):
+```bash
+du -sb "$ASSET_DIR" | cut -f1            # total bytes
+find "$ASSET_DIR" -type f | wc -l        # file count
+```
+- > 26214400 bytes (25 MiB) → warn: "Assets exceed the 25 MiB Workers Assets limit; deploy will fail. Trim or split the bundle."
+- > 20000 files → warn: "Over the 20,000-file Workers Assets limit; deploy will fail."
+
+**Worker script size** is tier-dependent. Check the declared tier first:
+
+```bash
+echo "${FLING_WORKERS_TIER:-unset}"
+```
+
+- `free` → warn if the script bundle likely exceeds **3 MiB compressed** (10 MiB uncompressed is a reasonable proxy when gzip size is unknown): "Script exceeds the free-plan compressed limit (3 MiB as of mid-2026); deploy will likely fail. Upgrade to Workers Paid or shrink the bundle."
+- `paid` → warn only past **10 MiB compressed**.
+- `unset` → do **not** hardcode a pass/fail number. If the bundle looks large, note: "Large Worker bundle — if you hit a size error on deploy, you're over your plan's compressed-script limit (3 MiB free / 10 MiB paid, as of mid-2026). Set the Workers Plan Tier in `/plugin` settings (or `FLING_WORKERS_TIER`) for exact pre-checks."
+
+In every case wrangler's own deploy error remains the source of truth; surface it verbatim (see Deploy + result handling). Limits drift — if a warning contradicts a successful deploy, trust the deploy.
+
 ## Confirmation + billing warnings
 
 Display: project name, deploy type, detected bindings (grouped HIGH/MEDIUM), build step, URL.
@@ -143,3 +184,22 @@ Parse the result for URL and version info.
 
 - Success: "Flung! Live at `<URL>`" + provisioning notices (D1 database_id, etc.).
 - Failure: surface error verbatim + orphan resource warning if provisioning was involved.
+- Protected-worker refusal (name is in the user's Protected Workers list): relay the error
+  as intentional protection, NOT a bug. Suggest deploying under a different name. Do NOT
+  suggest removing the name from the protected list unless the user asks how.
+
+### Persisting auto-provisioned IDs
+
+When a binding was scaffolded without an explicit id (D1/KV/R2/Vectorize), the resource is
+auto-provisioned on first deploy. Close the loop so the next deploy reuses it instead of
+re-provisioning:
+
+1. **Re-read `wrangler.jsonc`.** Wrangler writes provisioned IDs back into the config itself
+   on first deploy — if the id is now present, you're done; just tell the user it was pinned.
+2. **Else use `result.provisioned`.** If the deploy result includes a `provisioned` array,
+   write each `binding`'s id key (`database_id`/`namespace_id`/`bucket_name`/`index_name`)
+   into the matching binding in `wrangler.jsonc`.
+3. **If an id is still missing**, tell the user it will be auto-provisioned again next deploy
+   unless pinned, and how to pin it (e.g. `wrangler d1 list`). Do not guess an id.
+
+Confirm the updated `wrangler.jsonc` should be committed so the IDs persist.
