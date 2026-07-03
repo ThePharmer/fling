@@ -337,8 +337,10 @@ class TestDeployWorker:
     @pytest.mark.asyncio
     async def test_deployWorker_omitsAutoconfigFlag_whenNotRequested(self):
         """
-        Mutation 8 (variant): --x-autoconfig must NOT appear by default.
-        Bug caught: flag always added regardless of autoconfig param.
+        Spec: autoconfig=False must pass --no-x-autoconfig. Upstream made
+        autoconfig GA and default-on, so omitting the flag would leave autoconfig
+        ACTIVE and a configless deploy would prompt and stall the non-interactive
+        subprocess.
         """
         captured_args = []
 
@@ -356,6 +358,9 @@ class TestDeployWorker:
                         pass
 
         assert "--x-autoconfig" not in captured_args
+        assert "--no-x-autoconfig" in captured_args, (
+            "autoconfig=False must explicitly disable upstream default-on autoconfig"
+        )
 
     # --- Mutation 3: temp file deleted on failure ---
 
@@ -723,8 +728,9 @@ class TestRollbackWorker:
     @pytest.mark.asyncio
     async def test_rollbackWorker_includesVersionId_whenProvided(self):
         """
-        Spec: optionally adds --version-id when version_id is provided.
-        Bug caught: --version-id ignored → wrong version rolled back.
+        Spec: version_id is passed as a positional after 'rollback' — wrangler's
+        documented syntax is `rollback [version-id]` (not a --version-id flag).
+        Bug caught: version_id ignored → wrong version rolled back.
         """
         captured_args = []
 
@@ -736,9 +742,13 @@ class TestRollbackWorker:
                    side_effect=fake_exec):
             await rollback_worker(version_id="abc-123", confirmed=True)
 
-        assert "--version-id" in captured_args
-        vid_idx = captured_args.index("--version-id")
-        assert captured_args[vid_idx + 1] == "abc-123"
+        assert "--version-id" not in captured_args, (
+            "version_id must be positional, not a --version-id flag"
+        )
+        rb_idx = captured_args.index("rollback")
+        assert captured_args[rb_idx + 1] == "abc-123", (
+            "version_id must immediately follow 'rollback' as a positional"
+        )
 
     @pytest.mark.asyncio
     async def test_rollbackWorker_raisesToolError_onWranglerFailure(self):
@@ -835,8 +845,9 @@ class TestDeleteWorker:
     @pytest.mark.asyncio
     async def test_deleteWorker_runsDeleteWithYesFlag_whenNotDryRun(self):
         """
-        Spec: dry_run=False runs 'delete' with --yes flag.
-        Bug caught: interactive prompt blocks or wrong subcommand used.
+        Spec: dry_run=False runs 'delete' with --force (wrangler has no --yes on
+        delete; --force is the skip-prompt flag).
+        Bug caught: interactive prompt blocks or unknown-argument error.
         """
         captured_args = []
 
@@ -849,7 +860,8 @@ class TestDeleteWorker:
             await delete_worker("my-worker", dry_run=False)
 
         assert "delete" in captured_args, "'delete' must be in args when dry_run=False"
-        assert "--yes" in captured_args, "--yes must be in args when dry_run=False"
+        assert "--force" in captured_args, "--force must be in args when dry_run=False"
+        assert "--yes" not in captured_args, "--yes is not a valid wrangler delete flag"
 
     @pytest.mark.asyncio
     async def test_deleteWorker_raisesToolError_onFailure(self):
@@ -905,28 +917,32 @@ class TestPreviewWorker:
     @pytest.mark.asyncio
     async def test_previewWorker_includesTagFlag_whenAliasProvided(self):
         """
-        Spec: if preview_alias provided, adds ["--tag", preview_alias].
-        Bug caught: alias silently ignored → cannot identify which version was uploaded.
+        Spec: if preview_alias provided, adds ["--preview-alias", preview_alias] —
+        the flag that creates the stable <alias>-<worker>.workers.dev URL.
+        (--tag is version metadata only and produces no aliased URL.)
         """
         captured_args = []
 
         async def fake_exec(*args, **kwargs):
             captured_args.extend(args)
-            return make_mock_proc(stdout_bytes=b"tagged", returncode=0)
+            return make_mock_proc(stdout_bytes=b"aliased", returncode=0)
 
         with patch("server.asyncio.create_subprocess_exec",
                    side_effect=fake_exec):
             await preview_worker(preview_alias="staging-v2")
 
-        assert "--tag" in captured_args, "--tag must be in args when alias is provided"
-        tag_idx = captured_args.index("--tag")
-        assert captured_args[tag_idx + 1] == "staging-v2"
+        assert "--preview-alias" in captured_args, (
+            "--preview-alias must be in args when alias is provided"
+        )
+        alias_idx = captured_args.index("--preview-alias")
+        assert captured_args[alias_idx + 1] == "staging-v2"
+        assert "--tag" not in captured_args, "--tag is metadata-only, not the alias flag"
 
     @pytest.mark.asyncio
     async def test_previewWorker_omitsTagFlag_whenNoAlias(self):
         """
-        Spec: --tag only added when alias is provided.
-        Bug caught: --tag None sent to wrangler → CLI error.
+        Spec: --preview-alias only added when alias is provided.
+        Bug caught: --preview-alias None sent to wrangler → CLI error.
         """
         captured_args = []
 
@@ -938,7 +954,9 @@ class TestPreviewWorker:
                    side_effect=fake_exec):
             await preview_worker(preview_alias=None)
 
-        assert "--tag" not in captured_args, "--tag must NOT appear when no alias given"
+        assert "--preview-alias" not in captured_args, (
+            "--preview-alias must NOT appear when no alias given"
+        )
 
     @pytest.mark.asyncio
     async def test_previewWorker_raisesToolError_onFailure(self):
@@ -974,14 +992,13 @@ class TestPreviewWorker:
 class TestDevWorker:
     """Behavioral contract for dev_worker(port=8787, tunnel=False)."""
 
-    # --- Mutation 8 (variant): --remote not added when tunnel=False ---
+    # --- Mutation 8 (variant): --tunnel not added when tunnel=False ---
 
     @pytest.mark.asyncio
-    async def test_devWorker_doesNotIncludeRemote_whenTunnelFalse(self):
+    async def test_devWorker_doesNotIncludeTunnel_whenTunnelFalse(self):
         """
-        Mutation 8: dev_worker adds --remote even when tunnel=False.
-        Spec: --remote only added when tunnel=True.
-        Bug caught: all local dev sessions are routed through tunnel by default.
+        Spec: no tunnel/remote flag when tunnel=False.
+        Bug caught: all local dev sessions exposed publicly by default.
         """
         captured_args = []
 
@@ -994,15 +1011,17 @@ class TestDevWorker:
             with patch("asyncio.sleep", new_callable=AsyncMock):
                 await dev_worker(port=8787, tunnel=False)
 
-        assert "--remote" not in captured_args, (
-            "--remote must NOT be in args when tunnel=False"
+        assert "--tunnel" not in captured_args, (
+            "--tunnel must NOT be in args when tunnel=False"
         )
+        assert "--remote" not in captured_args
 
     @pytest.mark.asyncio
-    async def test_devWorker_includesRemote_whenTunnelTrue(self):
+    async def test_devWorker_includesTunnel_whenTunnelTrue(self):
         """
-        Spec: tunnel=True adds --remote flag.
-        Bug caught: remote dev mode never activates even when requested.
+        Spec: tunnel=True adds --tunnel (Quick Tunnel for the LOCAL server).
+        Bug caught: passing --remote instead — a different feature that runs dev
+        against PRODUCTION bindings.
         """
         captured_args = []
 
@@ -1015,7 +1034,10 @@ class TestDevWorker:
             with patch("asyncio.sleep", new_callable=AsyncMock):
                 await dev_worker(port=8787, tunnel=True)
 
-        assert "--remote" in captured_args, "--remote must be in args when tunnel=True"
+        assert "--tunnel" in captured_args, "--tunnel must be in args when tunnel=True"
+        assert "--remote" not in captured_args, (
+            "--remote runs against production bindings; must never be sent for tunnel=True"
+        )
 
     @pytest.mark.asyncio
     async def test_devWorker_returnsUrlWithPort(self):

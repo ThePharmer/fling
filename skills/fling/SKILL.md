@@ -1,7 +1,6 @@
 ---
 name: fling
-description: Deploy artifacts to Cloudflare Workers via MCP. Scaffolds wrangler config with auto-detected bindings (KV, D1, R2, AI), runs builds, deploys. Also: tail logs, preview, rollback, delete, dev server.
-when_to_use: Use when the user says "fling this", "deploy to CF", "deploy to cloudflare", "make this live", "publish this", "ship it", "put this on the edge", wants a live URL, or says "fling tail/preview/rollback/delete/dev".
+description: Deploy artifacts to Cloudflare Workers via MCP. Scaffolds wrangler config with auto-detected bindings (KV, D1, R2, AI, DO, Queues, Vectorize, Workflows), runs builds, deploys. Also: tail logs, preview, rollback, delete, dev server. Manual invocation only (/fling).
 argument-hint: "[subcommand-or-name-or-path]"
 arguments: [target]
 disable-model-invocation: true
@@ -30,7 +29,10 @@ allowed-tools: >
 !`python3 -c "import os; print('AUTH_OK' if os.environ.get('CLOUDFLARE_API_TOKEN') else 'NO_TOKEN')" 2>/dev/null || echo "NO_PYTHON"`
 
 - NO_PYTHON → Python 3.10+ and `uv` are required. Stop.
-- NO_TOKEN → Configure your Cloudflare API token via `/plugin` settings or set CLOUDFLARE_API_TOKEN env var. Stop.
+- NO_TOKEN → advisory only, do NOT stop: this check runs in the user's shell, but a token
+  configured via `/plugin` settings lives only in the MCP server's environment and is
+  invisible here. Note: "No token visible in this shell — if you configured it via /plugin
+  settings, that's fine; the deploy tool will fail clearly if it's actually missing."
 
 ## Subcommand routing
 
@@ -88,7 +90,11 @@ Per binding: use env property name as binding name, validate as JS identifier, d
 
 ### Secret detection
 
-If env.X where X contains KEY/SECRET/TOKEN/PASSWORD/CREDENTIAL/AUTH → tell user: "Set in a separate terminal: `wrangler secret put X`". NEVER run any command that surfaces secret values.
+If env.X where X contains KEY/SECRET/TOKEN/PASSWORD/CREDENTIAL/AUTH:
+- Scaffold the names into `secrets: { required: [...] }` (template 7a) so a deploy with
+  unset secrets fails at deploy time instead of shipping `undefined` to production.
+- Tell user: "Set in a separate terminal: `wrangler secret put X`". Warn that the deploy
+  will fail cleanly until the secrets are set. NEVER run any command that surfaces secret values.
 
 ### Build detection
 

@@ -85,6 +85,7 @@ async def run_wrangler(*args: str, timeout: int = 120, extra_env: dict[str, str]
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
     except asyncio.TimeoutError:
         proc.kill()
+        await proc.wait()
         raise ToolError(f"wrangler {args[0]} timed out after {timeout}s")
     return stdout.decode(), stderr.decode(), proc.returncode
 
@@ -93,7 +94,7 @@ async def run_wrangler(*args: str, timeout: int = 120, extra_env: dict[str, str]
 async def deploy_worker(
     script_path: Annotated[str, Field(description="Path to the worker script or directory to deploy")],
     name: Annotated[str | None, Field(description="Worker name (defaults to wrangler.toml name)")] = None,
-    autoconfig: Annotated[bool, Field(description="Use --x-autoconfig for framework detection")] = False,
+    autoconfig: Annotated[bool, Field(description="Allow wrangler autoconfig (GA, default-on upstream). False passes --no-x-autoconfig, preventing interactive prompts in this non-interactive subprocess")] = False,
     env: Annotated[str | None, Field(description="Wrangler environment to target (e.g. staging, production)")] = None,
     config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
     dry_run: Annotated[bool, Field(description="Preview what would be deployed without executing")] = False,
@@ -112,8 +113,13 @@ async def deploy_worker(
         args = ["deploy", script_path]
         if name:
             args.extend(["--name", name])
+        # Autoconfig is GA and default-on in wrangler; when off we must disable it
+        # explicitly or a configless deploy prompts for confirmation and stalls
+        # this non-interactive subprocess until timeout.
         if autoconfig:
             args.append("--x-autoconfig")
+        else:
+            args.append("--no-x-autoconfig")
         if env:
             args.extend(["--env", env])
         if config:
@@ -162,7 +168,7 @@ async def deploy_worker(
                 if entry.get("type") == "deploy":
                     result["worker_name"] = entry.get("worker_name", "")
                     result["version_id"] = entry.get("version_id", "")
-                    result["targets"] = entry.get("targets", {})
+                    result["targets"] = entry.get("targets", [])
                     break
 
             # Collect any auto-provisioned resource IDs (distinct from the deploy
@@ -236,6 +242,17 @@ async def tail_worker(
     )
 
     lines: list[str] = []
+    stderr_buf: list[str] = []
+
+    # Drain stderr concurrently: an undrained pipe fills (~64KB) and blocks
+    # wrangler mid-write, silently freezing the tail.
+    async def drain_stderr():
+        assert proc.stderr is not None
+        async for line in proc.stderr:
+            if len(stderr_buf) < 200:
+                stderr_buf.append(line.decode().strip())
+
+    stderr_task = asyncio.create_task(drain_stderr())
     try:
         async def read_output():
             assert proc.stdout is not None
@@ -248,6 +265,14 @@ async def tail_worker(
     finally:
         proc.kill()
         await proc.wait()
+        stderr_task.cancel()
+
+    # read_output ending before the timeout means wrangler exited on its own —
+    # surface the failure instead of reporting "no log events".
+    if proc.returncode not in (None, 0, -9) and not lines:
+        raise ToolError(
+            f"wrangler tail exited with code {proc.returncode}:\n" + "\n".join(stderr_buf)
+        )
 
     if not lines:
         return f"No log events captured in {duration} seconds."
@@ -278,9 +303,10 @@ async def rollback_worker(
     if not confirmed:
         return "Rollback warnings (set confirmed=true to proceed):\n" + "\n".join(warnings)
 
+    # version-id is a positional in wrangler's documented syntax: rollback [version-id]
     args = ["rollback"]
     if version_id:
-        args.extend(["--version-id", version_id])
+        args.append(version_id)
     if env:
         args.extend(["--env", env])
     if config:
@@ -309,7 +335,8 @@ async def delete_worker(
     _check_protected(worker_name, "delete")
 
     if dry_run:
-        args = ["deployments", "list", worker_name]
+        # deployments list takes no positional — the worker must be passed via --name
+        args = ["deployments", "list", "--name", worker_name]
         if env:
             args.extend(["--env", env])
         if config:
@@ -319,7 +346,9 @@ async def delete_worker(
             raise ToolError(f"Failed to list deployments:\n{stderr}")
         return f"DRY RUN — would delete worker '{worker_name}'.\nCurrent deployments:\n{stdout.strip()}\n\nSet dry_run=false to actually delete."
 
-    args = ["delete", worker_name, "--yes"]
+    # wrangler delete has no --yes; --force is the skip-prompt flag (and also
+    # overrides the dependent-Workers check)
+    args = ["delete", "--name", worker_name, "--force"]
     if env:
         args.extend(["--env", env])
     if config:
@@ -340,9 +369,11 @@ async def preview_worker(
     secrets_file: Annotated[str | None, Field(description="Path to secrets file")] = None,
 ) -> str:
     """Upload a new version without deploying to production."""
+    # --preview-alias creates the stable <alias>-<worker>.workers.dev URL
+    # (--tag is version metadata only). Beta limits: workers.dev only, no DOs.
     args = ["versions", "upload"]
     if preview_alias:
-        args.extend(["--tag", preview_alias])
+        args.extend(["--preview-alias", preview_alias])
     if env:
         args.extend(["--env", env])
     if config:
@@ -362,7 +393,7 @@ async def preview_worker(
 @mcp.tool()
 async def dev_worker(
     port: Annotated[int, Field(description="Local dev server port")] = 8787,
-    tunnel: Annotated[bool, Field(description="Expose via Cloudflare tunnel")] = False,
+    tunnel: Annotated[bool, Field(description="Expose the local dev server via a Cloudflare Quick Tunnel public URL")] = False,
     env: Annotated[str | None, Field(description="Wrangler environment to target (e.g. staging, production)")] = None,
     config: Annotated[str | None, Field(description="Path to wrangler config file")] = None,
     persist_to: Annotated[str | None, Field(description="Path to persist local state (KV, D1, R2 data)")] = None,
@@ -370,9 +401,11 @@ async def dev_worker(
     log_level: Annotated[str | None, Field(description="Log level: debug, info, log, warn, error, none")] = None,
 ) -> str:
     """Start a local dev server. Returns immediately — server runs in background."""
+    # --tunnel is a Quick Tunnel for the LOCAL server; --remote would instead run
+    # on Cloudflare's network against PRODUCTION bindings — a different feature.
     args = ["dev", "--port", str(port)]
     if tunnel:
-        args.append("--remote")
+        args.append("--tunnel")
     if env:
         args.extend(["--env", env])
     if config:
@@ -392,6 +425,15 @@ async def dev_worker(
     )
 
     initial_output: list[str] = []
+    stderr_buf: list[str] = []
+
+    async def drain_stderr():
+        assert proc.stderr is not None
+        async for line in proc.stderr:
+            if len(stderr_buf) < 200:
+                stderr_buf.append(line.decode().strip())
+
+    asyncio.create_task(drain_stderr())
     try:
         async def read_startup():
             assert proc.stdout is not None
@@ -404,6 +446,22 @@ async def dev_worker(
         await asyncio.wait_for(read_startup(), timeout=15)
     except asyncio.TimeoutError:
         pass
+
+    # A dead process here means startup failed — report it instead of a fake URL.
+    if proc.returncode is not None and proc.returncode != 0:
+        raise ToolError(
+            f"wrangler dev failed to start (exit {proc.returncode}):\n"
+            + "\n".join((initial_output + stderr_buf)[-20:])
+        )
+
+    # Keep draining stdout in the background: once the ~64KB pipe buffer fills,
+    # wrangler blocks on write and the dev server silently freezes.
+    async def drain_stdout():
+        assert proc.stdout is not None
+        async for _ in proc.stdout:
+            pass
+
+    asyncio.create_task(drain_stdout())
 
     url = f"http://localhost:{port}"
     if initial_output:

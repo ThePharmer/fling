@@ -44,8 +44,9 @@ Add at top level alongside `name`/`main`:
 "kv_namespaces": [{ "binding": "{{BINDING_NAME}}" }],
 // D1 Database
 "d1_databases": [{ "binding": "{{BINDING_NAME}}", "database_name": "{{PROJECT_NAME}}-db" }],
-// R2 Bucket
-"r2_buckets": [{ "binding": "{{BINDING_NAME}}", "bucket_name": "{{PROJECT_NAME}}-bucket" }],
+// R2 Bucket — NO bucket_name: emitting one puts a nonexistent bucket outside
+// wrangler's auto-provisioning path. Binding-only auto-provisions on deploy.
+"r2_buckets": [{ "binding": "{{BINDING_NAME}}" }],
 // AI  -  **ONE per Worker max**
 "ai": { "binding": "{{BINDING_NAME}}" }
 ```
@@ -96,6 +97,14 @@ classes use `new_sqlite_classes`; legacy KV-backed classes use `new_classes`.
   "cwd": ".",                  // working directory for build command
   "watch_dir": "src"           // triggers rebuild on change during `wrangler dev`
 }
+```
+
+## 7a. Required Secrets
+When secret-like env access is detected, declare the names so a deploy with unset
+secrets fails clearly at deploy time instead of running with `undefined` in production.
+Values are still set only via `wrangler secret put` — never through the LLM (HC-1).
+```jsonc
+"secrets": { "required": ["{{SECRET_NAME}}"] }
 ```
 
 ## 8. Observability

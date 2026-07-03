@@ -70,6 +70,14 @@ Add missing flags to existing MCP tools. Pure MCP server changes, no skill modif
 - Update plugin.json version to 3.4.0
 - Tag release
 
+### V3.5  -  CF-Skills Hardening, Guardrails & Wrangler-Flag Fixes
+
+*Shipped 2026-07-03 (branch `fling-v3.5`). Scope grew from a cloudflare/skills gap analysis plus the V4 journal's Session-1 findings (Open Question 1.13 resolved: fix shipped wrangler bugs here, not in V4).*
+
+- Skill: DO/Queues/Vectorize/Workflows binding detection; `nodejs_compat` detection; observability scaffolding (makes `tail` useful); size pre-checks (assets limits + plan-aware script limit via `workers_tier` setting); `.dev.vars` guidance; Smart Placement gated on D1/DO; `secrets.required` scaffolding; R2 template drops `bucket_name` (journal 1.6); manual-only frontmatter cleanup (journal 1.16); pre-flight token check now advisory (journal 1.11)
+- Server: protected-workers guardrail (`FLING_PROTECTED_WORKERS` refuses deploy-over/rollback/delete); auto-provisioned ID collection (`result.provisioned`); wrangler-flag fixes from journal 1.1–1.5 + 1.7 (delete `--force`/`--name`, `--no-x-autoconfig`, `--preview-alias`, dev `--tunnel` not `--remote`, stderr/stdout pipe draining + early-exit detection, kill+wait, positional rollback version, `targets` defaults to `[]`)
+- Docs: README positioning vs official cloudflare/skills; verified scoped-token guidance; production-worker protection section
+
 ### Known Issues (from V3.x review)
 
 | # | Severity | Issue | Status | Notes |
@@ -77,7 +85,12 @@ Add missing flags to existing MCP tools. Pure MCP server changes, no skill modif
 | 1 | HIGH | `deploy_worker` os.environ race condition under concurrent calls | **Fixed** | `run_wrangler` now accepts `extra_env` kwarg; deploy_worker no longer mutates global state |
 | 2 | MEDIUM | No bounds validation on `sampling_rate` (0-1) or `duration` (>0) | **Fixed** | Added Pydantic `ge`/`le`/`gt` constraints |
 | 3 | MEDIUM | V3.x flag-propagation tests are tautological (verify list.extend, not behavior) | **Fixed** | Replaced 66 repetitive tests with parametrized table-driven tests + 34 new behavioral gap/boundary/edge-case tests. Mutation score improved from 40% to ~80%. 2 tautological tests removed. |
-| 4 | HIGH | `dev_worker` never kills the subprocess  -  leaks wrangler processes | Open | Pre-existing design decision. Needs architectural work: process tracking, cleanup mechanism, or explicit lifecycle management. Deferred to V4 |
+| 4 | HIGH | `dev_worker` never kills the subprocess  -  leaks wrangler processes | Partial | V3.5 fixed the adjacent failure modes (pipe-fill freeze via stdout/stderr drains, startup-failure detection, kill+wait in run_wrangler). Process tracking/lifecycle management still deferred to V4 Phase A |
+| 7 | HIGH | `delete_worker` used nonexistent `--yes` and positional `deployments list` arg | **Fixed (V3.5)** | Journal 1.1: now `--force` + `--name` |
+| 8 | HIGH | `autoconfig=False` was a no-op after upstream made autoconfig default-on | **Fixed (V3.5)** | Journal 1.2: now passes `--no-x-autoconfig`; prevents non-interactive prompt stall |
+| 9 | MEDIUM | `preview_alias` mapped to `--tag` (metadata) instead of `--preview-alias` | **Fixed (V3.5)** | Journal 1.3 |
+| 10 | MEDIUM | `dev_worker` tunnel param passed `--remote` (production bindings) | **Fixed (V3.5)** | Journal 1.4: now `--tunnel` (Quick Tunnel) |
+| 11 | MEDIUM | R2 template's `bucket_name` defeated auto-provisioning | **Fixed (V3.5)** | Journal 1.6: binding-only shape |
 | 5 | LOW | `--yes` flag ordering inconsistent between rollback and delete | **Fixed** | Standardized: optional flags first, then `--yes` |
 | 6 | LOW | Duration tests assert on return string, not `wait_for` timeout arg | **Fixed** | Tests now mock `asyncio.wait_for` and verify timeout value directly |
 
@@ -144,6 +157,8 @@ Completes the upload → split traffic → promote flow. `preview_worker` alread
 Closes the gap where Fling detects bindings but can't provision resources. The skill's scaffolding flow can now auto-create resources during deploy.
 
 ### V4.4  -  Additional Binding Detection
+
+> **Note (2026-07-03):** V3.5 already added skill-side (grep-based) detection for Durable Objects, Queues, Vectorize, and Workflows. V4.4's job is now porting those signals into `analyze_project` (per the V4.0 hard cutover), plus the still-uncovered ones below (Service Bindings, Email).
 
 Extend `analyze_project` to detect:
 
@@ -316,3 +331,21 @@ The MCP server has 78 tests. The skill has zero. Since detection logic is moving
 ### 5. Publishing strategy: Still open
 
 PyPI package? npm wrapper? MCP registry listing? Deferred until V5+ when the MCP server stands alone. Not blocking any current work.
+
+> The four below were the V4 journal's Session-1 open questions (1.13–1.16). Decided by spec author 2026-07-03.
+
+### 6. Wrangler-flag bug fixes: fixed in V3.5, not V4 (journal 1.13)
+
+The journal's "V3.5 hotfix adds release overhead" objection became moot once the V3.5 branch existed for the cloudflare/skills hardening work. All five fixes (journal 1.1–1.5, 1.7) shipped in V3.5; V4 builds on a working server.
+
+### 7. generate_config vs `wrangler setup`: keep generate_config for all (journal 1.14)
+
+One code path, no extra subprocess, covers non-framework Workers/static plus binding/cron/secrets shapes `wrangler setup` doesn't. Revisit delegation in V5.
+
+### 8. `secrets.required`: yes, emit it (journal 1.15)
+
+Generated configs declare detected secret names as `secrets.required` — unset secrets become a clear deploy-time error instead of `undefined` in production. Values still never pass through the LLM (HC-1). Already scaffolded skill-side in V3.5 (template 7a); generate_config inherits it in V4.1.
+
+### 9. Skill invocation: manual-only (journal 1.16)
+
+`disable-model-invocation: true` stays — deploys are side-effectful and an explicit `/fling` is the intent. The unreachable `when_to_use` trigger list was removed from frontmatter in V3.5.

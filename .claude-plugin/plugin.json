@@ -11,7 +11,8 @@
       "title": "Cloudflare API Token",
       "description": "Cloudflare API token with Workers permissions",
       "type": "string",
-      "sensitive": true
+      "sensitive": true,
+      "required": true
     },
     "workers_tier": {
       "title": "Workers Plan Tier",
